@@ -19,7 +19,15 @@ OUT="$ROOT/build/windows-engine"
 PRODUCTS="${VOXSCRIPTA_SWIFT_PRODUCTS:-$ROOT/build/win-swift/out/Products/Release-windows-x86_64}"
 FFMPEG_BIN="$ROOT/build/ffmpeg/host/prefix/bin"
 SWIFT_RUNTIME="${VOXSCRIPTA_SWIFT_RUNTIME:-$(ls -d "$LOCALAPPDATA"/Programs/Swift/Runtimes/*/usr/bin 2>/dev/null | sort | tail -1)}"
+# FFmpeg is built with MSYS2 and needs two libraries from it. A build PC finds
+# them on PATH, so leaving them out only shows up on somebody else's.
+MINGW_BIN="${VOXSCRIPTA_MINGW_BIN:-/c/msys64/ucrt64/bin}"
+MINGW_DLLS="libwinpthread-1.dll zlib1.dll"
 
+for dll in $MINGW_DLLS; do
+    [ -f "$MINGW_BIN/$dll" ] || { echo "no $dll in $MINGW_BIN; set VOXSCRIPTA_MINGW_BIN" >&2; exit 1; }
+done
+[ -x "$MINGW_BIN/objdump.exe" ] || { echo "no objdump in $MINGW_BIN; it is needed to check what the DLLs import" >&2; exit 1; }
 [ -f "$PRODUCTS/VoxScriptaFFI.dll" ] || { echo "no VoxScriptaFFI.dll in $PRODUCTS; run swift build -c release --product VoxScriptaFFI" >&2; exit 1; }
 [ -d "$FFMPEG_BIN" ] || { echo "no FFmpeg DLLs in $FFMPEG_BIN; run Tools/build-ffmpeg.sh host" >&2; exit 1; }
 [ -d "$SWIFT_RUNTIME" ] || { echo "no Swift runtime; set VOXSCRIPTA_SWIFT_RUNTIME" >&2; exit 1; }
@@ -41,6 +49,7 @@ mkdir -p "$OUT"
 cp "$PRODUCTS/VoxScriptaFFI.dll" "$OUT/"
 cp "$FFMPEG_BIN"/*.dll "$OUT/"
 cp "$SWIFT_RUNTIME"/*.dll "$OUT/"
+for dll in $MINGW_DLLS; do cp "$MINGW_BIN/$dll" "$OUT/"; done
 # The GPU engine, if it was built. The app tries it first and falls back to the
 # one above, so leaving it out is a valid build.
 if [ -f "$VULKAN_DLL" ]; then
@@ -52,4 +61,19 @@ if [ -f "$VULKAN_DLL" ]; then
 else
     echo "no Vulkan engine; staging the CPU engine only"
 fi
+# Every import must be beside the engine or part of Windows. PATH is left out
+# on purpose: it is what hides a missing library on the machine that built it.
+SYSTEM32="$(cygpath -u "$SYSTEMROOT")/System32"
+missing=0
+for dll in "$OUT"/*.dll; do
+    for import in $("$MINGW_BIN/objdump.exe" -p "$dll" | tr -d '' | sed -n 's/.*DLL Name: //p'); do
+        case "$import" in api-ms-*|ext-ms-*) continue ;; esac
+        if [ ! -f "$OUT/$import" ] && [ ! -f "$SYSTEM32/$import" ]; then
+            echo "$(basename "$dll") needs $import, which is not staged" >&2
+            missing=1
+        fi
+    done
+done
+[ "$missing" = 0 ] || { rm -rf "$OUT"; exit 1; }
+
 echo "staged $(ls "$OUT" | wc -l) files into $OUT"
