@@ -60,7 +60,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get librarySettingsTooltip =>
-      'Detección de silencio, idioma y pulido.';
+      'Detección de silencio, idioma y procesado.';
 
   @override
   String get libraryUnreadableTitle => 'No se pudo leer la biblioteca';
@@ -345,7 +345,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String polishNotice(String duration) {
-    return 'El pulido tardará unos $duration: hace una petición al modelo de lenguaje por cada frase. La transcripción termina mucho antes, y puedes leerla mientras el pulido continúa.';
+    return 'El procesado tardará unos $duration: hace una petición al modelo de lenguaje por cada frase. La transcripción termina mucho antes, y puedes leerla mientras el procesado continúa.';
   }
 
   @override
@@ -390,7 +390,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get phaseClean => 'Limpia';
 
   @override
-  String get phasePolish => 'Pulir';
+  String get phasePolish => 'Procesar';
 
   @override
   String get variantVerbatim => 'Literal';
@@ -399,7 +399,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get variantClean => 'Limpia';
 
   @override
-  String get variantPolished => 'Pulida';
+  String get variantPolished => 'Procesada';
 
   @override
   String get variantVerbatimExplained =>
@@ -466,7 +466,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get reviewToggleTooltip =>
-      'Muestra qué cambió el pulido y qué rechazó.';
+      'Muestra qué cambió el procesado y qué rechazó.';
 
   @override
   String get nothingToCopy => 'Todavía no hay nada que copiar.';
@@ -526,13 +526,13 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get polishDidNotRun => 'El pulido no se ejecutó';
+  String get polishDidNotRun => 'El procesado no se ejecutó';
 
   @override
   String get noReasonRecorded => 'No se registró ningún motivo.';
 
   @override
-  String get polishReview => 'Revisión del pulido';
+  String get polishReview => 'Revisión del procesado';
 
   @override
   String get everySentencePassed => 'Todas las frases pasaron.';
@@ -606,11 +606,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get verbatimOnlyNotice =>
-      'En este idioma solo hay transcripción literal. La versión pulida necesita léxicos que Vox Scripta todavía no tiene.';
+      'En este idioma solo hay transcripción literal. La versión procesada necesita léxicos que Vox Scripta todavía no tiene.';
 
   @override
   String get polishedUnavailableNotice =>
-      'La versión pulida no está disponible en este idioma. Las comprobaciones que detectan un significado invertido no se han verificado aquí, así que el pulido se retiene en lugar de ejecutarse sin protección.';
+      'La versión procesada no está disponible en este idioma. Las comprobaciones que detectan un significado invertido no se han verificado aquí, así que el procesado se retiene en lugar de ejecutarse sin protección.';
 
   @override
   String get segmentsAtOnce => 'Segmentos a la vez';
@@ -620,7 +620,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get cleanFooter =>
-      'La depuración prepara el texto para el pulido usando solo reglas fijas. No interviene ningún modelo de lenguaje y cada cambio queda registrado. Todo lo que se omita se indica encima de la transcripción y se conserva en la transcripción literal.';
+      'La depuración prepara el texto para el procesado usando solo reglas fijas. No interviene ningún modelo de lenguaje y cada cambio queda registrado. Todo lo que se omita se indica encima de la transcripción y se conserva en la transcripción literal.';
 
   @override
   String get removeFillers => 'Quitar muletillas';
@@ -664,10 +664,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get polishFooter =>
-      'El pulido reescribe frase por frase y compara cada propuesta con el original. Una propuesta que no supera la comprobación se descarta y la frase queda como estaba.';
+      'El procesado reescribe frase por frase y compara cada propuesta con el original. Una propuesta que no supera la comprobación se descarta y la frase queda como estaba.';
 
   @override
-  String get createPolished => 'Crear una transcripción pulida';
+  String get createPolished => 'Crear una transcripción procesada';
 
   @override
   String get polishRunsAfterClean =>
@@ -697,7 +697,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get willUse => 'Se usará';
 
   @override
-  String get polishWillBeSkipped => 'no disponible: se omitirá el pulido';
+  String get polishWillBeSkipped => 'no disponible: se omitirá el procesado';
 
   @override
   String get available => 'Disponible';
@@ -959,7 +959,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String errValidationRejected(String reasons) {
-    return 'El texto pulido no pasó la validación: $reasons.';
+    return 'El texto procesado no pasó la validación: $reasons.';
   }
 
   @override
