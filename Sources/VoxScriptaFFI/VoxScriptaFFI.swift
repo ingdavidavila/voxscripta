@@ -484,7 +484,7 @@ public func vs_diagnostics_report_copy(
     // asks for the reason. No other FFI call sets an error inside that helper;
     // if one ever does, it needs this shape.
     enum Outcome { case ok(String), failed(any Error) }
-    let outcome = Synchronously.run { () -> Outcome in
+    let attempt = Synchronously.run { () -> Outcome in
         do {
             let package = ProjectPackage(root: URL(filePath: path))
             let manifest = try AtomicFile.readJSON(ProjectManifest.self,
@@ -515,6 +515,10 @@ public func vs_diagnostics_report_copy(
         }
     }
 
+    guard let outcome = attempt else {
+        setLastError(Synchronously.timedOut("vs_diagnostics_report_copy"))
+        return nil
+    }
     switch outcome {
     case .ok(let text):
         return copyOut(text)
@@ -776,15 +780,46 @@ public func vs_export_options_defaults() -> UnsafeMutablePointer<CChar>? {
 /// call. A semaphore rather than a task group because the caller is a C
 /// function and has no async context to suspend in.
 private enum Synchronously {
-    static func run<T>(_ body: @escaping @Sendable () async -> T) -> T {
+    /// How long a "genuinely quick" operation may take before the call gives
+    /// up and says so.
+    ///
+    /// Not a performance budget. A deadlock detector. `signal.wait()` blocks
+    /// the calling thread, and if that thread belongs to Swift's cooperative
+    /// pool then the detached task below is waiting for a thread this very
+    /// call is holding — the wait can never end. The pool is only as wide as
+    /// the machine's core count, so it takes very few such callers to empty it:
+    /// six tests calling in from cooperative threads stopped a 786-test process
+    /// dead on a three-core CI runner, for thirty-one minutes, printing nothing
+    /// and failing nothing until the job was killed.
+    ///
+    /// A caller that waits forever cannot report that. One that gives up can,
+    /// and thirty seconds is far longer than a directory move or a manifest
+    /// read while still being an answer rather than a hang.
+    static let budget: DispatchTimeInterval = .seconds(30)
+
+    /// `nil` when the budget ran out, which every caller must report rather
+    /// than paper over: there is no correct value to substitute.
+    static func run<T>(_ body: @escaping @Sendable () async -> T) -> T? {
         let box = Box<T>()
         let signal = DispatchSemaphore(value: 0)
         Task.detached {
             box.value = await body()
             signal.signal()
         }
-        signal.wait()
-        return box.value!
+        guard signal.wait(timeout: .now() + budget) == .success else { return nil }
+        return box.value
+    }
+
+    /// Says what happened in terms the caller can act on, because "returned
+    /// NULL" on its own has sent people looking at their arguments.
+    static func timedOut(_ call: String) -> String {
+        """
+        \(call) did not finish within 30s. This is not a problem with the \
+        arguments: the engine's concurrency pool is saturated, and this call \
+        is waiting for work that needs a thread the call itself is holding. \
+        Call it from a thread the Swift runtime does not schedule, or retry \
+        once the current job has finished.
+        """
     }
 
     private final class Box<T>: @unchecked Sendable {
@@ -839,7 +874,10 @@ public func vs_project_summary(
 @_cdecl("vs_capabilities")
 public func vs_capabilities() -> UnsafeMutablePointer<CChar>? {
     setLastError(nil)
-    let capabilities = Synchronously.run { await Wire.capabilities() }
+    guard let capabilities = Synchronously.run({ await Wire.capabilities() }) else {
+        setLastError(Synchronously.timedOut("vs_capabilities"))
+        return nil
+    }
     do {
         return copyOut(try Wire.encode(capabilities))
     } catch {

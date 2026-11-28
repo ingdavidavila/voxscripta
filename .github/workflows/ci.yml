@@ -73,8 +73,40 @@ jobs:
       - name: Build (warnings as errors)
         run: swift build -Xswiftc -warnings-as-errors
 
+      # Tools/test.sh, not `swift test` — which is what CLAUDE.md has said in
+      # bold all along, and what this step did not do. The script places the
+      # MLX metallib and clears the injected copies that otherwise break the
+      # next build's code signing, so until now every MLX test on CI was
+      # testing a missing file rather than MLX.
+      #
+      # Wrapped in a watchdog because this step hung once and taught nobody
+      # anything: 786 tests announced themselves, none finished, and the job
+      # was killed at its 45-minute cap with nothing printed for thirty-one
+      # minutes and no test named. The cause was a cooperative-thread deadlock
+      # (see CallerThread.swift), fixed — but the next hang of any kind should
+      # cost one run and name itself, not cost a run and say nothing. `sample`
+      # prints the stack of every thread, which is exactly what was missing.
       - name: Test
-        run: swift test
+        run: |
+          set -uo pipefail
+          Tools/test.sh &
+          tests=$!
+          (
+            sleep 1500
+            if kill -0 "$tests" 2>/dev/null; then
+              echo "::error::Tests have produced nothing for 25 minutes. Sampling before killing them."
+              for pid in $(pgrep -f 'swiftpm-testing|xctest' || true); do
+                echo "--- sample $pid ---"
+                /usr/bin/sample "$pid" 3 -mayDie 2>&1 | head -200 || true
+              done
+              kill -9 "$tests" 2>/dev/null || true
+            fi
+          ) &
+          watchdog=$!
+          wait "$tests"
+          status=$?
+          kill "$watchdog" 2>/dev/null || true
+          exit $status
 
       # Both of these are scripts the repository already has, and neither was
       # ever run on a push. The localization gate had been failing locally for

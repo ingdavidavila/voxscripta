@@ -400,15 +400,20 @@ struct FFICapabilityTests {
         return String(cString: pointer)
     }
 
-    private func capabilities() throws -> [String: Any] {
-        let text = try #require(take(vs_capabilities()))
+    /// Asked from a thread of its own, because `vs_capabilities` blocks.
+    ///
+    /// See `CallerThread.swift`: calling it straight from a test body holds a
+    /// cooperative thread hostage and, with enough of these suites running at
+    /// once on a small machine, stops the whole test process dead.
+    private func capabilities() async throws -> [String: Any] {
+        let text = try #require(await takingAStringAsACCaller { vs_capabilities() })
         let data = try #require(text.data(using: .utf8))
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     @Test("Every offered locale carries both support flags")
-    func localesCarryTheirRules() throws {
-        let locales = try #require(try capabilities()["locales"] as? [[String: Any]])
+    func localesCarryTheirRules() async throws {
+        let locales = try #require(try await capabilities()["locales"] as? [[String: Any]])
         #expect(!locales.isEmpty)
 
         for locale in locales {
@@ -424,8 +429,8 @@ struct FFICapabilityTests {
     }
 
     @Test("Locales the text stages support are the ones with a language")
-    func textSupportMatchesTheLanguages() throws {
-        let locales = try #require(try capabilities()["locales"] as? [[String: Any]])
+    func textSupportMatchesTheLanguages() async throws {
+        let locales = try #require(try await capabilities()["locales"] as? [[String: Any]])
         for locale in locales {
             let identifier = try #require(locale["identifier"] as? String)
             let expected = TranscriptLanguage(localeIdentifier: identifier) != nil
@@ -435,8 +440,8 @@ struct FFICapabilityTests {
     }
 
     @Test("Polish validation matches the gauntlet's own answer")
-    func polishValidationMatchesTheGauntlet() throws {
-        let locales = try #require(try capabilities()["locales"] as? [[String: Any]])
+    func polishValidationMatchesTheGauntlet() async throws {
+        let locales = try #require(try await capabilities()["locales"] as? [[String: Any]])
         for locale in locales {
             let identifier = try #require(locale["identifier"] as? String)
             let expected = TranscriptLanguage(localeIdentifier: identifier)
@@ -447,8 +452,8 @@ struct FFICapabilityTests {
     }
 
     @Test("Either a model would run, or there is a reason it would not")
-    func polishIsEitherReadyOrExplained() throws {
-        let polish = try #require(try capabilities()["polish"] as? [String: Any])
+    func polishIsEitherReadyOrExplained() async throws {
+        let polish = try #require(try await capabilities()["polish"] as? [String: Any])
         #expect(polish["systemModelAvailable"] is Bool)
 
         let effective = polish["effective"] as? String
@@ -460,8 +465,8 @@ struct FFICapabilityTests {
     }
 
     @Test("What would run agrees with what the resolver says")
-    func effectiveMatchesTheResolver() throws {
-        let polish = try #require(try capabilities()["polish"] as? [String: Any])
+    func effectiveMatchesTheResolver() async throws {
+        let polish = try #require(try await capabilities()["polish"] as? [String: Any])
         let resolved = try? PolishBackendResolver.resolve(.automatic)
         #expect(polish["effective"] as? String == resolved?.describedAs)
     }

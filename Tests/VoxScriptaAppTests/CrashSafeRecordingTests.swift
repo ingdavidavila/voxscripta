@@ -67,6 +67,25 @@ struct CrashSafeRecordingTests {
         return buffer
     }
 
+    /// Waits for the encoder to take another buffer, with an end to it.
+    ///
+    /// `while !input.isReadyForMoreMediaData { usleep(1000) }` is the shape
+    /// this had, and it has no end: if the AAC encoder never reports ready —
+    /// which is a thing a virtualised CI runner can do — the test spins at one
+    /// millisecond forever, printing nothing and failing nothing, and takes the
+    /// whole job's time limit with it. Each `usleep` also blocks a thread of
+    /// Swift's cooperative pool, which on a small machine is a resource the
+    /// rest of the suite needs. Ten seconds for one buffer is already absurd,
+    /// so reaching the deadline is a finding and is reported as one.
+    private func waitForRoom(_ input: AVAssetWriterInput) -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while !input.isReadyForMoreMediaData {
+            if Date() >= deadline { return false }
+            usleep(1000)
+        }
+        return true
+    }
+
     /// Writes `seconds` of tone and walks away without finalizing.
     private func abandonedRecording(seconds: Double, at url: URL) throws {
         let rate = 44_100.0
@@ -83,7 +102,12 @@ struct CrashSafeRecordingTests {
         var frame: Int64 = 0
         while Double(frame) / rate < seconds {
             guard let buffer = tone(at: frame, frames: chunk, rate: rate) else { break }
-            while !input.isReadyForMoreMediaData { usleep(1000) }
+            guard waitForRoom(input) else {
+                let note = "the audio encoder never asked for another buffer;"
+                    + " the writer is stalled, not slow"
+                Issue.record("\(note)")
+                return
+            }
             #expect(input.append(buffer))
             frame += Int64(chunk)
         }
@@ -130,7 +154,12 @@ struct CrashSafeRecordingTests {
         var frame: Int64 = 0
         while Double(frame) / rate < 6 {
             guard let buffer = tone(at: frame, frames: 4410, rate: rate) else { break }
-            while !input.isReadyForMoreMediaData { usleep(1000) }
+            guard waitForRoom(input) else {
+                let note = "the audio encoder never asked for another buffer;"
+                    + " the writer is stalled, not slow"
+                Issue.record("\(note)")
+                return
+            }
             _ = input.append(buffer)
             frame += 4410
         }

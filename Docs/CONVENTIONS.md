@@ -355,6 +355,38 @@ the one place it could be reproduced was the one place nobody worked.
 The giveaway is a test that passes locally and fails on CI with no flakiness —
 suspect a host difference before suspecting the runner.
 
+### 23. Never block a cooperative thread waiting for Swift concurrency
+
+A test body runs on Swift's cooperative thread pool, and that pool is only as
+wide as the machine's core count. `DispatchSemaphore.wait()`, `usleep`,
+`Thread.sleep` and a bare `while !ready {}` all take one of those threads out
+of circulation. If the thing being waited for is itself a `Task`, the wait can
+never end — it is holding the thread the task needs.
+
+So: `await` rather than block. `Task.sleep`, not `usleep`. If a synchronous C
+entry point blocks internally, call it from a real `Thread` and `await` that
+thread, which suspends the cooperative thread instead of occupying it;
+`Tests/VoxScriptaFFITests/CallerThread.swift` is the helper, and the shape is
+three lines. Every spin that must stay a spin gets a deadline and reports
+reaching it.
+
+Cost: 31 minutes of an entirely silent CI job, repeated on every push for days.
+Six FFI tests called `vs_capabilities` and `vs_diagnostics_report_copy`, which
+bridge the actor-based engine to a C signature by waiting on a semaphore. The
+GitHub macOS runner has three cores. Three of those six emptied the pool, and
+because CI links every test target into one process, all 786 tests in it stopped
+— each one announced, not one finished, nothing failed, nothing printed, the job
+killed at its 45-minute cap with no test named. It passed on every developer
+Mac: ten cores, and eleven separate test processes, each with a pool of its own.
+
+Reproduce it in one line, on any machine, without CI:
+
+    LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 swift test --filter <target>
+
+That narrows the pool to one thread, which turns "needs an unlucky core count"
+into "fails every time". It belongs in the toolkit for any hang that will not
+reproduce locally.
+
 
 ---
 

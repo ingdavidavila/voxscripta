@@ -171,6 +171,31 @@ else
     pass "no desktop command is run through a shell"
 fi
 
+# ── Rule 23: no unbounded wait on a semaphore ────────────────────────────────
+# `DispatchSemaphore.wait()` with no timeout blocks the calling thread forever
+# if the thing it waits for never arrives. When that thread belongs to Swift's
+# cooperative pool — every test body does, and the pool is only as wide as the
+# core count — and the thing it waits for is a `Task`, the wait is holding the
+# thread the task needs and can never end.
+#
+# That is not hypothetical: it cost a 31-minute CI job that printed nothing and
+# named no test, on a three-core runner, while passing on every ten-core Mac.
+# A bounded wait can report; an unbounded one can only hang. So every wait here
+# carries a timeout, and that is a thing a script can check.
+#
+# `await …wait()` is excluded: that is an async suspension, which hands the
+# thread back rather than keeping it. Doc comments are excluded so that the
+# explanation of this very rule does not trip it.
+unbounded="$(grep -rnE '\.wait\(\)' Sources Tests --include='*.swift' 2>/dev/null \
+             | grep -v 'await' \
+             | grep -vE ':[[:space:]]*(///|//|\*|/\*)' || true)"
+if [ -n "$unbounded" ]; then
+    echo "$unbounded" >&2
+    fail "a semaphore is waited on with no timeout; give it one and report it (CONVENTIONS rule 23)"
+else
+    pass "every semaphore wait has a timeout"
+fi
+
 if [ "$status" -eq 0 ]; then
     echo "Conventions ok — the mechanizable ones. The rest are in Docs/CONVENTIONS.md"
     echo "and are a reader's job, not this script's."

@@ -179,6 +179,10 @@ char *vs_export_filename(const char *base, const char *variant, const char *form
  * name and a recording's title often names somebody who never agreed to appear
  * in a bug report.
  *
+ * With a project path, this waits on engine work the same way vs_capabilities
+ * does, and carries the same 30s limit and the same advice about which thread
+ * to call it from. An empty path answers immediately and waits on nothing.
+ *
  * Release with vs_string_free. NULL only if the report could not be built, with
  * the reason in vs_last_error_copy. */
 char *vs_diagnostics_report_copy(const char *project_path);
@@ -315,6 +319,12 @@ int32_t vs_waveform(const char *project_path,
  * Every line of this is a rule, which is why it is answered here rather than
  * worked out by each interface. Blocks briefly: asking the recogniser which
  * locales it supports is a call into a system service.
+ *
+ * Call it from a thread of your own, not from one the Swift runtime schedules.
+ * It waits for work that needs a thread of that pool, so a caller that is
+ * itself on one can be holding the thread it is waiting for. After 30s it
+ * gives up rather than waiting forever and says so; retry once the current job
+ * has finished.
  *
  * NULL on failure, with the reason in vs_last_error_copy. */
 char *vs_capabilities(void);

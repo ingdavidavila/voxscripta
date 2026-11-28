@@ -65,23 +65,52 @@ struct FFISurfaceTests {
     }
 
     @Test("A report never carries the path it was asked about")
-    func diagnosticsRedactsTheProjectPath() throws {
+    func diagnosticsRedactsTheProjectPath() async throws {
         // An unopenable path is the easy case to get wrong: the error names it,
         // and the error is what goes in the report.
+        //
+        // Asked from a thread of its own: a non-empty path sends this through
+        // `Synchronously.run`, which blocks. See `CallerThread.swift` — the
+        // empty-path report above returns before that helper and needs none of
+        // this, which is why only this one of the two moved.
+        //
+        // Both the report and the refusal are read inside the one hop, because
+        // `vs_last_error_copy` answers from the calling thread's own storage —
+        // the contract `errorIsPerThread` below pins. Reading the reason back
+        // here, after the thread has gone, returns nil however the call went,
+        // which is how the first version of this test failed.
+        struct Attempt: Sendable {
+            let report: String?
+            let refusal: String?
+        }
         let secret = "/Users/marta/Private/Entrevista con Marta.voxscripta"
-        let text = secret.withCString { vs_diagnostics_report_copy($0) }
-        if let text {
-            defer { vs_string_free(text) }
-            let report = String(cString: text)
+        let attempt = await asACCaller { () -> Attempt in
+            if let text = secret.withCString({ vs_diagnostics_report_copy($0) }) {
+                defer { vs_string_free(text) }
+                return Attempt(report: String(cString: text), refusal: nil)
+            }
+            guard let reason = vs_last_error_copy() else {
+                return Attempt(report: nil, refusal: nil)
+            }
+            defer { vs_string_free(reason) }
+            return Attempt(report: nil, refusal: String(cString: reason))
+        }
+
+        if let report = attempt.report {
             #expect(!report.contains("marta"))
             #expect(!report.contains("Marta"))
             #expect(!report.contains("/Users"))
         } else {
             // Refusing is also correct; what must not happen is a report
-            // carrying the path.
-            let message = try #require(vs_last_error_copy())
-            defer { vs_string_free(message) }
-            #expect(true)
+            // carrying the path, or a refusal with no reason attached.
+            //
+            // The reason itself is *not* redacted, and asserting that it were
+            // was tried here and backed out: redaction exists because the
+            // report is a document the user sends somewhere, while this string
+            // goes back to the caller that supplied the path in the first
+            // place. There is nothing there to leak.
+            let refusal = try #require(attempt.refusal)
+            #expect(!refusal.isEmpty)
         }
     }
 
