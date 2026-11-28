@@ -35,6 +35,61 @@ void main() {
     expect(failureText(es, null, fallback: 'plain'), 'plain');
   });
 
+  group('the paywall', () {
+    // The bug this group exists for: `notEntitled` had no wording at all, so
+    // a Spanish reader whose trial ended got the engine's English sentence —
+    // and the engine cannot do better, because off Apple's platforms it has no
+    // catalogue to build a Spanish sentence from. These assert the Spanish
+    // specifically, because English passing proves nothing about the defect.
+    test('a trial that ended is worded from the state, in Spanish', () {
+      final f = failure('notEntitled',
+          {'state': 'trialExpired', 'trialDays': '3', 'reason': 'English from the engine'});
+      expect(failureText(es, f, fallback: 'x'), contains('La prueba de 3 días ha terminado'));
+      expect(failureText(es, f, fallback: 'x'), isNot(contains('English from the engine')));
+      expect(failureText(en, f, fallback: 'x'), contains('The 3-day trial has ended'));
+    });
+
+    test('a lapsed subscription is a different sentence, not the same one', () {
+      final trial = failure('notEntitled', {'state': 'trialExpired', 'trialDays': '3'});
+      final lapsed = failure('notEntitled', {'state': 'subscriptionLapsed'});
+      expect(failureText(es, lapsed, fallback: 'x'), contains('La suscripción ha caducado'));
+      expect(failureText(es, lapsed, fallback: 'x'),
+          isNot(failureText(es, trial, fallback: 'x')));
+    });
+
+    test('the trial length comes from the engine, not from a constant here', () {
+      // If the engine's trial becomes seven days, the sentence must say seven
+      // without this app being rebuilt. A hardcoded 3 would pass the test
+      // above and advertise a trial nobody is given.
+      final f = failure('notEntitled', {'state': 'trialExpired', 'trialDays': '7'});
+      expect(failureText(es, f, fallback: 'x'), contains('7 días'));
+    });
+
+    test('a state this app does not know still speaks Spanish', () {
+      // A future engine may add a third wall. Falling through to the generic
+      // line keeps the reader in their own language; falling through to the
+      // engine's sentence would not.
+      final f = failure('notEntitled', {'state': 'somethingNewEntirely'}, 'English wall');
+      expect(failureText(es, f, fallback: 'x'), contains('Esto necesita una suscripción'));
+      expect(failureText(es, f, fallback: 'x'), isNot(contains('English wall')));
+    });
+
+    test('every refusal keeps the promise that reading still works', () {
+      for (final state in ['trialExpired', 'subscriptionLapsed', 'unknownWall']) {
+        final text = failureText(
+            es, failure('notEntitled', {'state': state, 'trialDays': '3'}), fallback: 'x');
+        expect(text, contains('exportar'),
+            reason: '$state must still say the transcript can be exported');
+      }
+    });
+  });
+
+  test('a placeholder the engine has not filled in is named, in Spanish', () {
+    final f = failure('notImplemented', {'detail': 'WhisperKitEngine.prepare'});
+    expect(failureText(es, f, fallback: 'x'),
+        'Todavía no está hecho: WhisperKitEngine.prepare.');
+  });
+
   test('invalidArgument is never made friendly', () {
     expect(failureText(es, failure('invalidArgument', {}, 'null path'), fallback: 'x'),
         'null path');
@@ -118,9 +173,16 @@ void main() {
         .allMatches(source.readAsStringSync().split('var details').first)
         .map((m) => m.group(1)!)
         .toSet();
-    // Deliberately not worded: a refused argument is a bug, not a message, and
-    // these two carry the engine's own sentence as their whole content.
-    const unworded = {'notEntitled', 'notImplemented'};
+    // `notEntitled` and `notImplemented` were on this list, with the reason
+    // "these two carry the engine's own sentence as their whole content". That
+    // was true on Apple, where the engine's sentence is localized, and false on
+    // every platform this file serves — off Apple the engine has no catalogue,
+    // so its sentence is always English. The exemption was therefore wrong on
+    // the only platforms it applied to, and it read as considered rather than
+    // as a gap, which is why it survived. Both are worded now; nothing is
+    // exempt but `invalidArgument`, which really is a bug rather than a
+    // message.
+    const unworded = {'invalidArgument'};
     const details = {
       'sourceUnavailable': {'path': '/a'},
       'sourceChanged': {'path': '/a'},
@@ -140,6 +202,8 @@ void main() {
       'validationRejected': {'reasons': 'a; b'},
       'projectCorrupt': {'reason': 'r'},
       'schemaTooNew': {'found': '2', 'supported': '1'},
+      'notEntitled': {'state': 'trialExpired', 'trialDays': '3'},
+      'notImplemented': {'detail': 'SomeEngine.prepare'},
       'insufficientDiskSpace': {'needed': '10', 'available': '5'},
       'ioFailure': {'path': '/a', 'reason': 'r'},
     };

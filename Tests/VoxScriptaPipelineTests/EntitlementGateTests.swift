@@ -55,7 +55,7 @@ struct EntitlementGateTests {
         let thrown = await #expect(throws: VoxScriptaError.self) {
             try await runner.run(project: project)
         }
-        guard case .notEntitled(let reason) = thrown else {
+        guard case .notEntitled(let reason, _) = thrown else {
             Issue.record("expected notEntitled, got \(String(describing: thrown))")
             return
         }

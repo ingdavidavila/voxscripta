@@ -93,14 +93,41 @@ public enum Entitlement {
         case .trialing, .subscribed:
             return nil
         case .trialExpired:
-            return "The \(trialDays)-day trial has ended. Subscribe to transcribe "
-                + "and record again. Everything already transcribed stays "
-                + "readable and can still be exported."
+            // `trialDays.formatted()` rather than `trialDays`: Foundation keys an
+            // Int interpolation as `%lld` and a String as `%@`, while
+            // Tools/extract-strings.py writes `%@` for both. A key written one
+            // way and looked up the other does not fail loudly — it misses,
+            // falls back to English, and looks like a translation nobody wrote.
+            // Formatting it here makes both agree.
+            return String(localized: "The \(trialDays.formatted())-day trial has ended. Subscribe to transcribe and record again. Everything already transcribed stays readable and can still be exported.")
         case .subscriptionLapsed:
-            return "The subscription has lapsed, so new transcriptions and "
-                + "recordings are paused. Everything already transcribed stays "
-                + "readable and can still be exported."
+            return String(localized: "The subscription has lapsed, so new transcriptions and recordings are paused. Everything already transcribed stays readable and can still be exported.")
         }
+    }
+
+    /// Which wall this is, as a stable identifier.
+    ///
+    /// The sentence above cannot cross the FFI usefully: it is built here, in
+    /// whatever language *this* process resolved, and off Apple's platforms the
+    /// engine has no bundle to resolve one from — so Windows, Linux and Android
+    /// received English however their interface was set. They need the fact,
+    /// not the prose: given this, each interface words the same two cases in
+    /// its own language, exactly as it already does for the other 23 error
+    /// codes. Returns nil when nothing is refused.
+    public static func refusalKind(for state: EntitlementState) -> Refusal? {
+        switch state {
+        case .trialing, .subscribed: nil
+        case .trialExpired: .trialExpired
+        case .subscriptionLapsed: .subscriptionLapsed
+        }
+    }
+
+    /// The two ways work can be walled off, named rather than described.
+    public enum Refusal: String, Sendable, CaseIterable {
+        /// The trial ran out and nothing was bought.
+        case trialExpired
+        /// Paid once, not any more.
+        case subscriptionLapsed
     }
 
     // ── Keeping the record honest ───────────────────────────────────────────

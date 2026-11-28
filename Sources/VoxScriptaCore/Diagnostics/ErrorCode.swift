@@ -97,7 +97,13 @@ public extension VoxScriptaError {
         case .insufficientDiskSpace(let needed, let available):
             ["needed": String(needed), "available": String(available)]
         case .ioFailure(let path, let reason): ["path": path, "reason": reason]
-        case .notEntitled(let reason): ["reason": reason]
+        case .notEntitled(let reason, let state):
+            // `trialDays` travels with the refusal so that no interface has to
+            // keep its own copy of the trial length. One advertising four days
+            // while the engine enforces three is a promise broken by a
+            // constant, and nothing would have caught it.
+            ["reason": reason, "state": state,
+             "trialDays": String(Entitlement.trialDays)]
         case .cancelled: [:]
         case .notImplemented(let detail): ["detail": detail]
         }

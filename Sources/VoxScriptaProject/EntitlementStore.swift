@@ -122,7 +122,9 @@ public final class EntitlementStore: @unchecked Sendable {
         let state = state(now: now)
         guard !Entitlement.permits(action, in: state) else { return }
         throw VoxScriptaError.notEntitled(
-            reason: Entitlement.refusal(for: state) ?? "This needs a subscription.")
+            reason: Entitlement.refusal(for: state)
+                ?? String(localized: "This needs a subscription."),
+            state: Entitlement.refusalKind(for: state)?.rawValue ?? "")
     }
 
     // ── Disk ────────────────────────────────────────────────────────────────

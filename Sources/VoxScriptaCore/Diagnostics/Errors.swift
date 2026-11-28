@@ -63,7 +63,12 @@ public enum VoxScriptaError: Error, Sendable, Equatable {
     /// The trial has ended, or the subscription has, and this action starts
     /// new work. Only ever raised for the actions in `GatedAction`: reading and
     /// exporting what already exists are never refused for payment.
-    case notEntitled(reason: String)
+    ///
+    /// `state` is an ``Entitlement/Refusal`` raw value and is the half that
+    /// travels: `reason` is a finished sentence in whichever language the
+    /// engine resolved, which off Apple's platforms is always English, so an
+    /// interface that showed it gave a Spanish reader an English wall.
+    case notEntitled(reason: String, state: String)
 
     // ── Control flow ────────────────────────────────────────────────────────
     case cancelled
@@ -169,10 +174,12 @@ extension VoxScriptaError: LocalizedError {
             String(localized: "Needs \(needed.formatted(.byteCount(style: .file))) of free space; \(available.formatted(.byteCount(style: .file))) available.")
         case .ioFailure(let path, let reason):
             String(localized: "Could not read or write \(path): \(reason).")
-        case .notEntitled(let reason):
+        case .notEntitled(let reason, _):
             // The engine's own sentence, passed through: it already says what
             // ended and what is still available, and rewording it here would
-            // put a second copy of that promise in a second place.
+            // put a second copy of that promise in a second place. It is
+            // localized at the point it is built — see Entitlement.refusal —
+            // which is why there is nothing to translate here.
             String(localized: "\(reason)")
         case .cancelled:
             String(localized: "Processing was cancelled.")

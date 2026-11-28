@@ -1037,4 +1037,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewBeforeLabel => 'Before';
+
+  @override
+  String errNotEntitledTrialExpired(String days) {
+    return 'The $days-day trial has ended. Subscribe to transcribe and record again. Everything already transcribed stays readable and can still be exported.';
+  }
+
+  @override
+  String get errNotEntitledSubscriptionLapsed =>
+      'The subscription has lapsed, so new transcriptions and recordings are paused. Everything already transcribed stays readable and can still be exported.';
+
+  @override
+  String get errNotEntitled =>
+      'This needs a subscription. Everything already transcribed stays readable and can still be exported.';
+
+  @override
+  String errNotImplemented(String detail) {
+    return 'Not built yet: $detail.';
+  }
 }

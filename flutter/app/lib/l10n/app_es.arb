@@ -281,5 +281,9 @@
   "reportShareFailed": "Ninguna aplicación pudo recibir el informe. Cópialo.",
   "reportUnavailable": "No se pudo crear el informe.",
   "sectionTidying": "Depuración",
-  "reviewBeforeLabel": "Antes"
+  "reviewBeforeLabel": "Antes",
+  "errNotEntitledTrialExpired": "La prueba de {days} días ha terminado. Suscríbete para volver a transcribir y grabar. Todo lo ya transcrito sigue siendo legible y se puede exportar.",
+  "errNotEntitledSubscriptionLapsed": "La suscripción ha caducado, así que las transcripciones y grabaciones nuevas están en pausa. Todo lo ya transcrito sigue siendo legible y se puede exportar.",
+  "errNotEntitled": "Esto necesita una suscripción. Todo lo ya transcrito sigue siendo legible y se puede exportar.",
+  "errNotImplemented": "Todavía no está hecho: {detail}."
 }

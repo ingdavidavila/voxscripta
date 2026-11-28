@@ -815,3 +815,11 @@
 
 /* warningsHide */
 "Hide" = "Ocultar";
+
+/* El muro de pago: el motor construye estas frases, así que se traducen aquí
+   y no en cada interfaz. Fuera de las plataformas de Apple el motor no tiene
+   catálogo que consultar, por lo que Windows, Linux y Android las redactan
+   desde el código `state` que viaja con el error. */
+"The %@-day trial has ended. Subscribe to transcribe and record again. Everything already transcribed stays readable and can still be exported." = "La prueba de %@ días ha terminado. Suscríbete para volver a transcribir y grabar. Todo lo ya transcrito sigue siendo legible y se puede exportar.";
+"The subscription has lapsed, so new transcriptions and recordings are paused. Everything already transcribed stays readable and can still be exported." = "La suscripción ha caducado, así que las transcripciones y grabaciones nuevas están en pausa. Todo lo ya transcrito sigue siendo legible y se puede exportar.";
+"This needs a subscription." = "Esto necesita una suscripción.";

@@ -24,6 +24,11 @@ String failureText(
   String text(String key) => d[key] ?? '';
   int? whole(String key) => int.tryParse(d[key] ?? '');
 
+  // The engine's own trial length when it sends one, and its documented value
+  // otherwise. Not a constant invented here: a second copy of "3" is how an
+  // interface ends up advertising a different trial from the one enforced.
+  final trialDays = d['trialDays'] ?? '3';
+
   final tokens = whole('tokens');
   final limit = whole('limit');
   final found = whole('found');
@@ -63,6 +68,18 @@ String failureText(
       l10n.errInsufficientDiskSpace(
           formatBytes(needed), formatBytes(available)),
     'ioFailure' => l10n.errIoFailure(text('path'), text('reason')),
+    // The paywall. The engine sends both a finished sentence and a `state`,
+    // and the state is the half worth reading: the sentence is built inside
+    // the engine, which off Apple's platforms has no catalogue to build it
+    // from, so it arrives in English however this app is set. Wording it from
+    // the state is what makes a Spanish reader see Spanish. An unknown state
+    // falls to the generic line rather than to the English sentence.
+    'notEntitled' => switch (text('state')) {
+      'trialExpired' => l10n.errNotEntitledTrialExpired(trialDays),
+      'subscriptionLapsed' => l10n.errNotEntitledSubscriptionLapsed,
+      _ => l10n.errNotEntitled,
+    },
+    'notImplemented' => l10n.errNotImplemented(text('detail')),
     'cancelled' => l10n.errCancelled,
     _ => null,
   };

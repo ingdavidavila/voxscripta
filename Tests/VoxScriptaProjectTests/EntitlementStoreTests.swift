@@ -152,7 +152,7 @@ struct EntitlementStoreTests {
             let thrown = #expect(throws: VoxScriptaError.self) {
                 try store.require(action, now: afterward)
             }
-            guard case .notEntitled(let reason) = thrown else {
+            guard case .notEntitled(let reason, _) = thrown else {
                 Issue.record("expected notEntitled, got \(String(describing: thrown))")
                 continue
             }
@@ -165,7 +165,7 @@ struct EntitlementStoreTests {
     @Test("A refusal is not retryable")
     func refusalIsNotRetryable() {
         // The scheduler must not loop on a paywall.
-        let error = VoxScriptaError.notEntitled(reason: "no")
+        let error = VoxScriptaError.notEntitled(reason: "no", state: "trialExpired")
         #expect(!error.isRetryable)
     }
 

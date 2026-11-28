@@ -1789,6 +1789,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Before'**
   String get reviewBeforeLabel;
+
+  /// Shown when the free trial has run out and new work is refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The {days}-day trial has ended. Subscribe to transcribe and record again. Everything already transcribed stays readable and can still be exported.'**
+  String errNotEntitledTrialExpired(String days);
+
+  /// Shown when a subscription has lapsed and new work is refused.
+  ///
+  /// In en, this message translates to:
+  /// **'The subscription has lapsed, so new transcriptions and recordings are paused. Everything already transcribed stays readable and can still be exported.'**
+  String get errNotEntitledSubscriptionLapsed;
+
+  /// Shown when work is refused for payment and the engine named no state.
+  ///
+  /// In en, this message translates to:
+  /// **'This needs a subscription. Everything already transcribed stays readable and can still be exported.'**
+  String get errNotEntitled;
+
+  /// A placeholder the engine has not filled in yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not built yet: {detail}.'**
+  String errNotImplemented(String detail);
 }
 
 class _AppLocalizationsDelegate

@@ -37,7 +37,7 @@ struct ErrorCodeTests {
         .schemaTooNew(found: 9, supported: 7),
         .insufficientDiskSpace(needed: 2048, available: 10),
         .ioFailure(path: "/x", reason: "read-only"),
-        .notEntitled(reason: "trial ended"),
+        .notEntitled(reason: "trial ended", state: "trialExpired"),
         .cancelled,
         .notImplemented("phase 4"),
     ]
@@ -57,7 +57,8 @@ struct ErrorCodeTests {
         #expect(VoxScriptaError.microphoneDenied.code == "microphoneDenied")
         #expect(VoxScriptaError.cancelled.code == "cancelled")
         #expect(VoxScriptaError.sourceChanged(path: "/a").code == "sourceChanged")
-        #expect(VoxScriptaError.notEntitled(reason: "x").code == "notEntitled")
+        #expect(VoxScriptaError.notEntitled(reason: "x", state: "trialExpired").code
+                == "notEntitled")
     }
 
     @Test("Details carry the values the sentence interpolates")

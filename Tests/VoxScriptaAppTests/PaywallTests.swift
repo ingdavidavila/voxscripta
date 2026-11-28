@@ -151,7 +151,8 @@ struct PaywallTests {
         #expect(!model.errorIsPaywall)
 
         let refusal = try? #require(Entitlement.refusal(for: .trialExpired))
-        model.fail(VoxScriptaError.notEntitled(reason: refusal ?? ""))
+        model.fail(VoxScriptaError.notEntitled(reason: refusal ?? "",
+                                               state: "trialExpired"))
 
         #expect(model.errorIsPaywall)
         #expect(model.errorMessage?.contains("trial has ended") == true)
@@ -167,7 +168,8 @@ struct PaywallTests {
         // years whose card expired has no trial to be told about.
         let reason = try #require(Entitlement.refusal(for: .subscriptionLapsed(since: Date())))
         let model = AppModel()
-        model.fail(VoxScriptaError.notEntitled(reason: reason))
+        model.fail(VoxScriptaError.notEntitled(reason: reason,
+                                               state: "subscriptionLapsed"))
         #expect(model.errorIsPaywall)
         #expect(model.errorMessage?.contains("lapsed") == true)
     }
@@ -177,7 +179,7 @@ struct PaywallTests {
         // The flag must not survive the error that set it: a disk failure
         // after a refusal would otherwise offer a subscription as the cure.
         let model = AppModel()
-        model.fail(VoxScriptaError.notEntitled(reason: "x"))
+        model.fail(VoxScriptaError.notEntitled(reason: "x", state: "trialExpired"))
         #expect(model.errorIsPaywall)
 
         model.fail(VoxScriptaError.insufficientDiskSpace(needed: 1, available: 0))

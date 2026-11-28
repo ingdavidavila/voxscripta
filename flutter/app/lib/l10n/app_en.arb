@@ -670,5 +670,31 @@
   "reportShareFailed": "No app could take the report. Copy it instead.",
   "reportUnavailable": "The report could not be made.",
   "sectionTidying": "Tidying",
-  "reviewBeforeLabel": "Before"
+  "reviewBeforeLabel": "Before",
+  "errNotEntitledTrialExpired": "The {days}-day trial has ended. Subscribe to transcribe and record again. Everything already transcribed stays readable and can still be exported.",
+  "errNotEntitledSubscriptionLapsed": "The subscription has lapsed, so new transcriptions and recordings are paused. Everything already transcribed stays readable and can still be exported.",
+  "errNotEntitled": "This needs a subscription. Everything already transcribed stays readable and can still be exported.",
+  "errNotImplemented": "Not built yet: {detail}.",
+  "@errNotEntitledTrialExpired": {
+    "description": "Shown when the free trial has run out and new work is refused.",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@errNotEntitledSubscriptionLapsed": {
+    "description": "Shown when a subscription has lapsed and new work is refused."
+  },
+  "@errNotEntitled": {
+    "description": "Shown when work is refused for payment and the engine named no state."
+  },
+  "@errNotImplemented": {
+    "description": "A placeholder the engine has not filled in yet.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  }
 }
