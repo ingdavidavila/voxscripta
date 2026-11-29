@@ -19,9 +19,35 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// The icons Tools/make-icon.swift draws, installed beside the executable.
+// X11 takes the window icon from here. Wayland ignores it and looks for a
+// desktop entry named after APPLICATION_ID; see linux/packaging.
+static void set_window_icon() {
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe == nullptr) {
+    return;
+  }
+  g_autofree gchar* dir = g_path_get_dirname(exe);
+  GList* icons = nullptr;
+  const int sizes[] = {16, 32, 48, 64, 128, 256};
+  for (int size : sizes) {
+    g_autofree gchar* path =
+        g_strdup_printf("%s/data/icons/icon-%d.png", dir, size);
+    GdkPixbuf* icon = gdk_pixbuf_new_from_file(path, nullptr);
+    if (icon != nullptr) {
+      icons = g_list_prepend(icons, icon);
+    }
+  }
+  if (icons != nullptr) {
+    gtk_window_set_default_icon_list(icons);
+  }
+  g_list_free_full(icons, g_object_unref);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  set_window_icon();
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 

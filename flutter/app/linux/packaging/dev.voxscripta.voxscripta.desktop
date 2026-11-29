@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Vox Scripta
+Comment=Transcribe audio on this computer
+Comment[es]=Transcribe audio en este equipo
+Exec=voxscripta
+Icon=dev.voxscripta.voxscripta
+Terminal=false
+Categories=AudioVideo;Audio;Office;
+StartupWMClass=dev.voxscripta.voxscripta
