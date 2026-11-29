@@ -252,11 +252,10 @@ extension SpeechCorpus {
         }
 
         let collector = BufferCollector()
-        let synthesizer = AVSpeechSynthesizer()
 
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let resumed = ResumeGuard(continuation)
-            synthesizer.write(utterance) { buffer in
+            SharedSynthesizer.instance.write(utterance) { buffer in
                 guard let pcm = buffer as? AVAudioPCMBuffer else { return }
                 // A zero-length buffer is the synthesizer's end-of-stream signal.
                 if pcm.frameLength == 0 {
@@ -325,6 +324,35 @@ private final class BufferCollector: @unchecked Sendable {
 }
 
 /// Ensures a continuation resumes exactly once, whatever the callback does.
+/// One synthesizer for the process, never released.
+///
+/// Not a performance tweak. `AVSpeechSynthesizer` owns an `AUAudioUnit`, and
+/// tearing that unit down sends a *synchronous* XPC message to an audio
+/// service. On a machine with no audio stack — a CI runner, a headless VM —
+/// nothing answers it, and the dealloc never returns. Because it happened in
+/// `dealloc` rather than in `write`, the test that triggered it had already
+/// produced its audio and looked like it was passing.
+///
+/// This is what hung CI's whole test process: a 25-minute `sample` of the
+/// stopped process showed `CrashRecoveryTests.resumesFromEveryStage` →
+/// `SpeechCorpus.render` → TextToSpeech → `-[AUAudioUnit dealloc]` →
+/// `NSXPCConnection` → `xpc_connection_send_message_with_reply_sync`, waiting
+/// with 1965 of 1965 samples in the same frame. All 786 tests in that binary
+/// stopped with it, none of them failing, and nothing was printed for
+/// thirty-one minutes.
+///
+/// An instance that is never deallocated never sends that message. The cost is
+/// one audio unit held for the life of a test run, which is a thing a test
+/// process can easily afford; the alternative is a test suite that cannot
+/// finish on any machine without audio hardware.
+private enum SharedSynthesizer {
+    /// `nonisolated(unsafe)` rather than a lock: `AVSpeechSynthesizer.write`
+    /// is safe to call for successive utterances, `render` awaits each one
+    /// before starting the next, and the only mutation here is the one-time
+    /// initialization Swift already makes atomic.
+    nonisolated(unsafe) static let instance = AVSpeechSynthesizer()
+}
+
 private final class ResumeGuard: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Never>?

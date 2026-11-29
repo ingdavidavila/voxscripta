@@ -539,6 +539,15 @@ struct PolishCapabilityWire: Codable {
 struct CapabilitiesWire: Codable {
     let locales: [LocaleOptionWire]
     let polish: PolishCapabilityWire
+    /// Why `locales` is empty, when it is.
+    ///
+    /// An empty list with no explanation is the worst of the three possible
+    /// screens: a language picker with nothing in it reads as a bug in the app
+    /// rather than as a missing capability of the machine. Polish has said why
+    /// it cannot run since it was written — `unavailableReason` — and
+    /// transcription said nothing, which is how a Mac without on-device
+    /// recognition came to show a blank picker and no reason for it.
+    let transcriptionUnavailableReason: String?
 }
 
 extension Wire {
@@ -550,30 +559,41 @@ extension Wire {
     /// settings screen that worked any of that out for itself would be a second
     /// copy of the engine's judgement, free to disagree with the first.
     static func capabilities() async -> CapabilitiesWire {
-        CapabilitiesWire(locales: await locales(), polish: polishCapability())
+        let (locales, reason) = await transcriptionLocales()
+        return CapabilitiesWire(locales: locales, polish: polishCapability(),
+                                transcriptionUnavailableReason: reason)
     }
 
-    private static func locales() async -> [LocaleOptionWire] {
+    private static func transcriptionLocales()
+        async -> ([LocaleOptionWire], String?) {
         let offered = TranscriptLanguage.allCases.flatMap(\.offeredLocales)
         #if canImport(Speech)
         // Apple's recogniser supports a fixed set, which is narrower than the
         // list the text stages know.
         let supported = await AppleSpeechEngine.supportedLocaleIdentifiers()
         let usable = offered.filter(supported.contains)
+        // Empty means the recogniser is not there, not that this machine
+        // speaks nothing: `JobRunner.defaultEngine` is Apple's on every Apple
+        // platform, chosen at compile time, so a machine without it cannot
+        // transcribe at all and the screen has to say so.
+        guard !usable.isEmpty else {
+            return ([], String(
+                localized: "On-device speech recognition is unavailable on this Mac, so no language can be transcribed here."))
+        }
         #else
         // whisper.cpp is one multilingual model, so everything the text stages
         // support is transcribable.
         let usable = offered
         #endif
 
-        return usable.map { identifier in
+        return (usable.map { identifier in
             let language = TranscriptLanguage(localeIdentifier: identifier)
             return LocaleOptionWire(
                 identifier: identifier,
                 displayName: describe(identifier),
                 hasTextSupport: language != nil,
                 polishValidated: language.map(PolishReadiness.isValidated) ?? false)
-        }
+        }, nil)
     }
 
     /// A human name for a locale, from the system where there is one.

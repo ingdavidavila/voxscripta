@@ -411,10 +411,26 @@ struct FFICapabilityTests {
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    @Test("Either a language can be transcribed, or there is a reason none can")
+    func localesAreListedOrExplained() async throws {
+        // `!locales.isEmpty` is what this asserted, and it is not true of every
+        // machine: `JobRunner.defaultEngine` is Apple's recogniser on every
+        // Apple platform, chosen at compile time, so a Mac without on-device
+        // recognition — a CI runner, a VM — can transcribe nothing. The list
+        // being empty is a fact about that machine. What must never happen is
+        // an empty list with nothing said about it, which is a language picker
+        // that reads as a broken app.
+        let capabilities = try await capabilities()
+        let locales = try #require(capabilities["locales"] as? [[String: Any]])
+        let reason = capabilities["transcriptionUnavailableReason"] as? String
+        let note = "a locale list and a reason for having none are exclusive:"
+            + " \(locales.count) locales, reason \(reason ?? "nil")"
+        #expect(locales.isEmpty != (reason == nil), "\(note)")
+    }
+
     @Test("Every offered locale carries both support flags")
     func localesCarryTheirRules() async throws {
         let locales = try #require(try await capabilities()["locales"] as? [[String: Any]])
-        #expect(!locales.isEmpty)
 
         for locale in locales {
             #expect((locale["identifier"] as? String)?.isEmpty == false)

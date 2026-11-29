@@ -43,9 +43,15 @@ for lproj in "$ROOT"/Resources/Localization/*.lproj; do
             printf "  %-10s missing: %s\n" "$language" "$name"
             missing=$((missing + 1))
         fi
-    done < <(python3 "$ROOT/Tools/extract-strings.py" "${SOURCES[@]}")
+    # `tr -d '\r'`: on Windows the interpreter emits CRLF, which makes every
+    # English key end in a carriage return and every single string read as
+    # missing — the Windows session saw all 302 reported missing and had to
+    # wrap python3 by hand to get a true answer. A gate that cries wolf on one
+    # platform is a gate that platform learns to skip.
+    done < <(python3 "$ROOT/Tools/extract-strings.py" "${SOURCES[@]}" | tr -d '\r')
 
-    total="$(python3 "$ROOT/Tools/extract-strings.py" "${SOURCES[@]}" | wc -l | tr -d ' ')"
+    total="$(python3 "$ROOT/Tools/extract-strings.py" "${SOURCES[@]}" \
+              | tr -d '\r' | wc -l | tr -d ' ')"
     if [ "$missing" -eq 0 ]; then
         printf "  %-10s %s strings, complete\n" "$language" "$total"
     else

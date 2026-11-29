@@ -303,7 +303,15 @@ int32_t vs_waveform(const char *project_path,
  *                 "hasTextSupport": true, "polishValidated": true}, ...],
  *    "polish": {"systemModelAvailable": true, "bundledModel": "...",
  *               "effective": "Apple on-device model",
- *               "unavailableReason": null}}
+ *               "unavailableReason": null},
+ *    "transcriptionUnavailableReason": null}
+ *
+ * transcriptionUnavailableReason says why "locales" is empty, when it is, and
+ * is null whenever it is not. Show it where the language picker would be: an
+ * empty picker with no explanation reads as a broken app rather than as a
+ * machine without on-device recognition. Added after vs_abi_version 13; an
+ * older reader simply does not see the key, which leaves it exactly where it
+ * was, so this is additive and the version does not move.
  *
  * hasTextSupport is whether CLEAN and POLISH understand the language at all.
  * Transcription works either way; the text stages do not, because applying one
@@ -317,8 +325,10 @@ int32_t vs_waveform(const char *project_path,
  * records; `unavailableReason` is set instead when nothing would.
  *
  * Every line of this is a rule, which is why it is answered here rather than
- * worked out by each interface. Blocks briefly: asking the recogniser which
- * locales it supports is a call into a system service.
+ * worked out by each interface. Asking the recogniser which locales it
+ * supports is a call into a system service, so it is asked only when that
+ * service is there: on a machine without on-device recognition the call waited
+ * instead of failing, and six callers at once took this past thirty seconds.
  *
  * Call it from a thread of your own, not from one the Swift runtime schedules.
  * It waits for work that needs a thread of that pool, so a caller that is

@@ -535,7 +535,11 @@ class PolishCapability {
 
 /// What this build on this machine can do.
 class Capabilities {
-  const Capabilities({required this.locales, required this.polish});
+  const Capabilities({
+    required this.locales,
+    required this.polish,
+    this.transcriptionUnavailableReason,
+  });
 
   factory Capabilities.fromJson(Map<String, Object?> json) => Capabilities(
         locales: ((json['locales'] as List<Object?>?) ?? const [])
@@ -544,10 +548,19 @@ class Capabilities {
             .toList(growable: false),
         polish: PolishCapability.fromJson(
             (json['polish'] as Map<String, Object?>?) ?? const {}),
+        transcriptionUnavailableReason:
+            json['transcriptionUnavailableReason'] as String?,
       );
 
   final List<LocaleOption> locales;
   final PolishCapability polish;
+
+  /// Why [locales] is empty, when it is; null whenever it is not.
+  ///
+  /// Show this where the language picker would be. An empty picker with no
+  /// explanation reads as a broken app rather than as a machine without
+  /// on-device recognition, which is what it actually means.
+  final String? transcriptionUnavailableReason;
 
   LocaleOption? forIdentifier(String identifier) {
     for (final option in locales) {

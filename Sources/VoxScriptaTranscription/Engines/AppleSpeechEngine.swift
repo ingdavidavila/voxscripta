@@ -83,7 +83,17 @@ public actor AppleSpeechEngine: TranscriptionEngine {
     /// not a compile-time fact — it varies by OS version and by what the user
     /// has installed.
     public static func supportedLocaleIdentifiers() async -> Set<String> {
-        ShippingLanguages.filter(
+        // Asked only when there is something to ask. `supportedLocales` is a
+        // round trip to a system service, and on a Mac without on-device
+        // recognition — a CI runner, a VM, an older machine — that service is
+        // not there to answer. The call does not fail; it waits. Six callers
+        // waiting at once took `vs_capabilities` past thirty seconds on a
+        // three-core runner, which is a settings screen that does not open.
+        //
+        // `prepare()` has guarded on this since it was written. This path
+        // simply never did, and nothing made the two agree.
+        guard SpeechTranscriber.isAvailable else { return [] }
+        return ShippingLanguages.filter(
             await SpeechTranscriber.supportedLocales.map { $0.identifier(.bcp47) })
     }
 

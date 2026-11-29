@@ -84,7 +84,7 @@
 "Review" = "Revisión";
 
 /* reviewHelp */
-"Show what the polish pass changed, and what it refused to change." = "Muestra qué cambió el pulido y qué se negó a cambiar.";
+"Show what the polish pass changed, and what it refused to change." = "Muestra qué cambió el procesado y qué se negó a cambiar.";
 
 /* copy */
 "Copy" = "Copiar";
@@ -105,7 +105,7 @@
 "Save Every Variant…" = "Guardar todas las versiones…";
 
 /* saveEveryVariantHelp */
-"Write the verbatim, clean and polished transcripts to one folder." = "Guarda las transcripciones literal, limpia y pulida en una sola carpeta.";
+"Write the verbatim, clean and polished transcripts to one folder." = "Guarda las transcripciones literal, limpia y procesada en una sola carpeta.";
 
 /* silenceRemovedAudio */
 "Audio with Silence Removed…" = "Audio sin silencios…";
@@ -114,10 +114,10 @@
 "Render a new audio file with the silences taken out. Your original recording is left untouched." = "Genera un archivo de audio nuevo con los silencios quitados. Tu grabación original queda intacta.";
 
 /* polishDidNotRun */
-"Polish did not run" = "El pulido no se ejecutó";
+"Polish did not run" = "El procesado no se ejecutó";
 
 /* polishReview */
-"Polish review" = "Revisión del pulido";
+"Polish review" = "Revisión del procesado";
 
 /* accepted */
 "Accepted" = "Aceptadas";
@@ -141,7 +141,7 @@
 "Clean" = "Limpia";
 
 /* polished */
-"Polished" = "Pulida";
+"Polished" = "Procesada";
 
 /* verbatimExplanation */
 "Exactly what was said, including hesitations." = "Exactamente lo que se dijo, titubeos incluidos.";
@@ -228,10 +228,10 @@
 "The language spoken in the recording. Getting this wrong costs accuracy more than any other setting." = "El idioma que se habla en la grabación. Equivocarse aquí cuesta más precisión que cualquier otro ajuste.";
 
 /* verbatimOnlyNotice */
-"Verbatim only in this language. Clean and Polished need lexicons Vox Scripta does not have yet." = "En este idioma solo hay versión literal. Limpia y Pulida necesitan léxicos que Vox Scripta aún no tiene.";
+"Verbatim only in this language. Clean and Polished need lexicons Vox Scripta does not have yet." = "En este idioma solo hay versión literal. Limpia y Procesada necesitan léxicos que Vox Scripta aún no tiene.";
 
 /* polishUnavailableNotice */
-"Polished is unavailable in this language. The checks that catch a reversed meaning have not been proven here, so the pass is withheld rather than run unguarded." = "La versión pulida no está disponible en este idioma. Las comprobaciones que detectan un significado invertido no se han verificado aquí, así que el pulido se retiene en lugar de ejecutarse sin protección.";
+"Polished is unavailable in this language. The checks that catch a reversed meaning have not been proven here, so the pass is withheld rather than run unguarded." = "La versión procesada no está disponible en este idioma. Las comprobaciones que detectan un significado invertido no se han verificado aquí, así que el procesado se retiene en lugar de ejecutarse sin protección.";
 
 /* segmentsAtOnce */
 "Segments at once" = "Segmentos a la vez";
@@ -258,7 +258,7 @@
 "Clean uses fixed rules. No language model is involved: it deletes filler words and sentences the engine was unsure of, and never rewrites what was said." = "La versión limpia usa reglas fijas. No interviene ningún modelo de lenguaje: borra muletillas y frases de las que el motor no estaba seguro, y nunca reescribe lo que se dijo.";
 
 /* createPolished */
-"Create a polished transcript" = "Crear una transcripción pulida";
+"Create a polished transcript" = "Crear una transcripción procesada";
 
 /* createPolishedHelp */
 "Add a third transcript, rewritten sentence by sentence for readability. This is the only stage that uses a language model, and it runs on this Mac." = "Añade una tercera transcripción, reescrita frase a frase para que se lea mejor. Es la única fase que usa un modelo de lenguaje, y se ejecuta en este Mac.";
@@ -270,7 +270,7 @@
 "Language model" = "Modelo de lenguaje";
 
 /* languageModelHelp */
-"Which model does the polishing: Apple Intelligence, the model bundled with the app, or whichever is available." = "Qué modelo hace el pulido: Apple Intelligence, el modelo incluido en la app, o el que esté disponible.";
+"Which model does the polishing: Apple Intelligence, the model bundled with the app, or whichever is available." = "Qué modelo hace el procesado: Apple Intelligence, el modelo incluido en la app, o el que esté disponible.";
 
 /* willUse */
 "Will use" = "Se usará";
@@ -303,7 +303,7 @@
 "The model shipped inside the app. It works offline and needs no Apple Intelligence." = "El modelo que viaja dentro de la app. Funciona sin conexión y no necesita Apple Intelligence.";
 
 /* modelsFooter */
-"The bundled model ships inside the app, so polishing works even where Apple Intelligence is unavailable. Nothing is ever downloaded — Vox Scripta has no network access at all." = "El modelo incluido viaja dentro de la app, así que el pulido funciona incluso donde Apple Intelligence no está disponible. Nunca se descarga nada: Vox Scripta no tiene acceso a la red.";
+"The bundled model ships inside the app, so polishing works even where Apple Intelligence is unavailable. Nothing is ever downloaded — Vox Scripta has no network access at all." = "El modelo incluido viaja dentro de la app, así que el procesado funciona incluso donde Apple Intelligence no está disponible. Nunca se descarga nada: Vox Scripta no tiene acceso a la red.";
 
 /* settingsPrivacy */
 "Privacy" = "Privacidad";
@@ -374,7 +374,7 @@
 
 "Input of %@ tokens exceeds the %@-token limit." = "La entrada de %@ tokens supera el límite de %@.";
 
-"Polished output failed validation: %@." = "El texto pulido no pasó la validación: %@.";
+"Polished output failed validation: %@." = "El texto procesado no pasó la validación: %@.";
 
 "The project file is damaged: %@." = "El archivo del proyecto está dañado: %@.";
 
@@ -403,11 +403,11 @@
 "Copied %@ words" = "%@ palabras copiadas";
 
 /* polishSingleDefenceNotice */
-"In Spanish, a reversed meaning is caught by word lists alone — the similarity check that backs them up in English does not detect negation in Spanish. Polished output is still validated before you see it." = "En español, un significado invertido se detecta solo con listas de palabras: la comprobación de similitud que las respalda en inglés no detecta la negación en español. El texto pulido se valida igualmente antes de que lo veas.";
+"In Spanish, a reversed meaning is caught by word lists alone — the similarity check that backs them up in English does not detect negation in Spanish. Polished output is still validated before you see it." = "En español, un significado invertido se detecta solo con listas de palabras: la comprobación de similitud que las respalda en inglés no detecta la negación en español. El texto procesado se valida igualmente antes de que lo veas.";
 
 /* ── Polish cost ───────────────────────────────────────────── */
 
-"Polishing will take about %@ — it makes one request to the language model for every sentence. Transcription finishes long before that, and you can read it while polishing continues." = "El pulido tardará unos %@: hace una petición al modelo de lenguaje por cada frase. La transcripción termina mucho antes, y puedes leerla mientras el pulido continúa.";
+"Polishing will take about %@ — it makes one request to the language model for every sentence. Transcription finishes long before that, and you can read it while polishing continues." = "El procesado tardará unos %@: hace una petición al modelo de lenguaje por cada frase. La transcripción termina mucho antes, y puedes leerla mientras el procesado continúa.";
 
 "%@ minutes" = "%@ minutos";
 
@@ -728,7 +728,7 @@
 
 /* Engine */
 /* localized:0 */
-"no such polish backend: %@" = "no existe ese motor de pulido: %@";
+"no such polish backend: %@" = "no existe ese motor de procesado: %@";
 /* localized:0 */
 "the system model is unavailable" = "el modelo del sistema no está disponible";
 /* localized:0 */
@@ -757,7 +757,7 @@
  */
 
 /* saveEveryVariantHelp */
-"Write the verbatim and polished transcripts to one folder." = "Guarda las transcripciones literal y pulida en una sola carpeta.";
+"Write the verbatim and polished transcripts to one folder." = "Guarda las transcripciones literal y procesada en una sola carpeta.";
 
 /* removeFillersHelp */
 "Drop “um”, “uh”, “you know” and the like while tidying. The verbatim transcript keeps them." = "Elimina “em”, “eh”, “o sea” y similares al depurar. La transcripción literal los conserva.";
