@@ -23,6 +23,8 @@ FFMPEG_LIB="$ROOT/build/ffmpeg/host/prefix/lib"
 
 [ -f "$ENGINE" ] || { echo "no libVoxScriptaFFI.so; run swift build -c release --product VoxScriptaFFI" >&2; exit 1; }
 [ -d "$FFMPEG_LIB" ] || { echo "no FFmpeg libraries in $FFMPEG_LIB; run Tools/build-ffmpeg.sh host" >&2; exit 1; }
+# Without it the copied libraries keep search paths into this machine.
+command -v patchelf >/dev/null 2>&1 || { echo "patchelf is not installed" >&2; exit 1; }
 
 # A library built without the rpath loads here, where the build tree is, and
 # nowhere else.
@@ -56,7 +58,5 @@ ls "$OUT"/libswiftCore.so >/dev/null 2>&1 \
     || { echo "the Swift runtime was not found by ldd; was the engine built with --static-swift-stdlib?" >&2; exit 1; }
 # Each library looks beside itself first, so the set that was shipped is the set
 # that loads.
-if command -v patchelf >/dev/null 2>&1; then
-    for lib in "$OUT"/*.so*; do patchelf --set-rpath '$ORIGIN' "$lib"; done
-fi
+for lib in "$OUT"/*.so*; do patchelf --set-rpath '$ORIGIN' "$lib"; done
 echo "staged $(ls "$OUT" | wc -l) files into $OUT"
