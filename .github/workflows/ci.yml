@@ -67,6 +67,33 @@ jobs:
           Tools/build-engines.sh
           Tools/build-ffmpeg.sh
 
+      # The recogniser CI can actually run.
+      #
+      # GitHub's macOS runners have no on-device speech recognition, so every
+      # test that transcribes anything failed — about 38 issues in one run, all
+      # from `engineUnavailable(apple.speech-transcriber)` and its knock-on
+      # effects. That is not a test problem: `JobRunner.defaultEngine` now falls
+      # back to whisper.cpp at run time, which is what Windows, Linux and
+      # Android ship anyway, so these runs exercise the engine most users of
+      # this project will have.
+      #
+      # Cached on the file name because a ggml model never changes under its
+      # own name — base is base. 148 MB fetched once per cache lifetime.
+      #
+      # Worth being plain about what this does not buy: Apple's own recogniser
+      # remains unverifiable on any GitHub runner. Only a self-hosted Mac would
+      # test that path, and no amount of fetching changes it.
+      - name: Cache the speech model
+        id: speech-model
+        uses: actions/cache@v4
+        with:
+          path: build/models/ggml-base.bin
+          key: whisper-ggml-base
+
+      - name: Fetch the speech model
+        if: steps.speech-model.outputs.cache-hit != 'true'
+        run: Tools/fetch-whisper-model.sh base
+
       # Warnings are errors in CI, which is what makes the Swift 6 strict
       # concurrency guarantee mean something. A data race that the compiler can
       # see must never reach main.

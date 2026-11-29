@@ -15,46 +15,131 @@ import VoxScriptaTestSupport
 /// separate process with `SIGKILL` proves that what reached the disk beforehand
 /// is enough to resume from.
 struct CLI {
+    /// The CLI these tests drive — the newest one built, and never an older one.
+    ///
+    /// This picked the first `voxscripta-cli` it happened to find, and the
+    /// first one it found was two months old. `Tools/test.sh` builds through
+    /// Xcode's build system into `.build/out/Products/Debug`; a plain
+    /// `swift build` writes `.build/arm64-apple-macosx/debug`. Both can exist,
+    /// and the fallback search below walked `.build`'s children in directory
+    /// order, so it reached the September binary first.
+    ///
+    /// The consequence was not a flaky test. It was a suite that silently
+    /// stopped testing the code: every crash-recovery assertion in this file
+    /// had been running a CLI from before any of this quarter's work, and it
+    /// passed, because a two-month-old pipeline recovers from crashes perfectly
+    /// well. It surfaced only because that binary predates `--engine`, ignored
+    /// `--engine mock`, ran Apple's recogniser against synthetic audio, and
+    /// wrote an empty transcript while exiting 0.
+    ///
+    /// So: collect every candidate, take the newest, and refuse to run one
+    /// older than this test bundle. "The binary under test is at least as new
+    /// as the test" is the invariant that was missing, and it is cheap to
+    /// state.
     static let binary: URL = {
         let fm = FileManager.default
+        var candidates: [URL] = []
 
-        // Walk up from the running test executable; the CLI is built beside it.
+        // Beside the running test executable, which is where the build that
+        // produced these tests puts it.
         var directory = URL(filePath: ProcessInfo.processInfo.arguments[0])
         for _ in 0..<8 {
             directory = directory.deletingLastPathComponent()
             let candidate = directory.appending(path: "voxscripta-cli")
-            if fm.isExecutableFile(atPath: candidate.path) { return candidate }
+            if fm.isExecutableFile(atPath: candidate.path) { candidates.append(candidate) }
         }
 
-        // Fall back to the package root, derived from this file's compile-time
-        // path, and search the build directory for the current architecture.
         let packageRoot = URL(filePath: #filePath)
             .deletingLastPathComponent()   // VoxScriptaPipelineTests
             .deletingLastPathComponent()   // Tests
             .deletingLastPathComponent()   // package root
         let build = packageRoot.appending(path: ".build")
+
+        // Xcode's layout first by name, then every SwiftPM triple directory.
+        // Named rather than assumed: this is the one Tools/test.sh produces,
+        // and CLAUDE.md says that is how the tests are run.
+        for configuration in ["Debug", "Release"] {
+            let candidate = build.appending(path: "out/Products/\(configuration)")
+                .appending(path: "voxscripta-cli")
+            if fm.isExecutableFile(atPath: candidate.path) { candidates.append(candidate) }
+        }
         if let entries = try? fm.contentsOfDirectory(atPath: build.path) {
             for entry in entries {
                 for configuration in ["debug", "release"] {
                     let candidate = build.appending(path: entry)
                         .appending(path: configuration).appending(path: "voxscripta-cli")
-                    if fm.isExecutableFile(atPath: candidate.path) { return candidate }
+                    if fm.isExecutableFile(atPath: candidate.path) { candidates.append(candidate) }
                 }
             }
         }
-        fatalError("could not locate voxscripta-cli; searched from \(ProcessInfo.processInfo.arguments[0]) and \(build.path)")
+
+        func modified(_ url: URL) -> Date {
+            (try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) as? Date
+                ?? .distantPast
+        }
+
+        guard let newest = candidates.max(by: { modified($0) < modified($1) }) else {
+            fatalError("""
+                could not locate voxscripta-cli. Searched beside \
+                \(ProcessInfo.processInfo.arguments[0]) and under \(build.path). \
+                Build it with Tools/test.sh, which is how this project runs its tests.
+                """)
+        }
+
+        // The test bundle's own age is the yardstick: if the CLI is older, it
+        // cannot contain the code these tests were compiled against.
+        let bundleAge = modified(URL(filePath: ProcessInfo.processInfo.arguments[0]))
+        if modified(newest) < bundleAge.addingTimeInterval(-600) {
+            fatalError("""
+                voxscripta-cli at \(newest.path) was built \(modified(newest)), \
+                more than ten minutes before these tests \(bundleAge). It does not \
+                contain the code under test. Rebuild with Tools/test.sh.
+                """)
+        }
+        return newest
     }()
 
     /// Runs the CLI and returns its exit status.
+    /// What the last run said, for a failure message to quote.
+    ///
+    /// Both streams went to `/dev/null`, so every failure here read
+    /// "Expectation failed: try CLI.run(...) == 0" and told nobody why. A run
+    /// refused because the trial had expired looked exactly like a run that
+    /// crashed. The suite is `.serialized`, so one slot is enough.
+    nonisolated(unsafe) static var lastOutput = ""
+
     @discardableResult
     static func run(_ arguments: [String]) throws -> Int32 {
         let process = Process()
         process.executableURL = binary
         process.arguments = arguments
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+
+        var environment = ProcessInfo.processInfo.environment
+        // The mock's pace: a job that finishes instantly cannot be killed in
+        // the middle, which is this suite's whole premise.
+        environment["VOXSCRIPTA_MOCK_CHUNK_MS"] = environment["VOXSCRIPTA_MOCK_CHUNK_MS"] ?? "120"
+        // A data directory of its own, so these runs consult a fresh trial
+        // rather than this machine's. Without it the suite starts failing three
+        // days after anybody first ran the app here — and it did: every run
+        // refused with "the 3-day trial has ended" while the assertions blamed
+        // the pipeline and the reason went to /dev/null. The same reason
+        // `JobRunner.init` takes a `gate`: a test that reads the real
+        // entitlement measures the calendar.
+        if environment["VOXSCRIPTA_DATA_DIR"] == nil {
+            environment["VOXSCRIPTA_DATA_DIR"] = FileManager.default.temporaryDirectory
+                .appending(path: "vs-crash-recovery-\(UUID().uuidString)").path
+        }
+        process.environment = environment
+
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
         try process.run()
+        // Read before waiting: a pipe nobody drains fills and blocks the child,
+        // and this one carries a progress bar.
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        lastOutput = String(data: data, encoding: .utf8) ?? ""
         return process.terminationStatus
     }
 }
@@ -62,9 +147,47 @@ struct CLI {
 @Suite("Crash recovery", .serialized)
 struct CrashRecoveryTests {
 
-    /// Roughly 25 seconds of speech — long enough for several chunks.
-    private func makeAudio(in directory: URL) async throws -> URL {
-        let samples = try await SpeechCorpus.render(Array(SpeechCorpus.standard.prefix(4)))
+    /// Audio long enough for several chunks, synthesized rather than spoken.
+    ///
+    /// This used to call `SpeechCorpus.render`, which drives
+    /// `AVSpeechSynthesizer`, and that cost this suite twice over.
+    ///
+    /// It hung. `AVSpeechSynthesizer` owns an `AUAudioUnit` whose teardown
+    /// sends a synchronous XPC message to an audio service; on a machine with
+    /// no audio stack nothing answers it and the dealloc never returns. A
+    /// 25-minute sample of a stopped CI process had 1965 of 1965 samples in
+    /// that frame, inside this very function, and all 786 tests in the binary
+    /// stopped with it, none of them failing.
+    ///
+    /// And it needed a recogniser that could read the result, so on a machine
+    /// without on-device speech recognition every test here failed — 25 of
+    /// them — with errors about missing output files. A suite whose subject is
+    /// resume, reclaim and rebuild semantics was being decided by whether the
+    /// host could recognise speech. That is a test measuring the wrong thing.
+    ///
+    /// `SignalSynthesizer` produces the same thing the planner actually needs:
+    /// speech-shaped energy with real silences between it, deterministically,
+    /// with no system service involved. Paired with `--engine mock` below,
+    /// nothing in this file now depends on the host hearing or speaking
+    /// anything.
+    private func makeAudio(in directory: URL, spans: Int = 4) async throws -> URL {
+        var layout: [SignalSpan] = []
+        var at = MediaTime.zero
+        for i in 0..<spans {
+            let speech = MediaTime.seconds(5)
+            layout.append(SignalSpan(
+                kind: i.isMultiple(of: 2) ? .voiced : .voicedWithClosures,
+                range: TimeRange(start: at, end: at + speech), levelDB: -18))
+            at = at + speech
+            // A pause the planner can cut a chunk at. Shorter than this and
+            // the whole recording becomes one chunk, and a resume test needs
+            // more than one chunk to resume between.
+            let pause = MediaTime.seconds(1.2)
+            layout.append(SignalSpan(
+                kind: .silence, range: TimeRange(start: at, end: at + pause), levelDB: -62))
+            at = at + pause
+        }
+        let samples = SignalSynthesizer().render(spans: layout)
         let url = directory.appending(path: "speech.wav")
         try AudioFileWriter.write(samples: samples, to: url, format: .wav,
                                   sampleRate: CanonicalFormat.sampleRate)
@@ -73,7 +196,17 @@ struct CrashRecoveryTests {
 
     /// Concurrency 1 throughout: the engine is reproducible there, and these tests
     /// are about the pipeline's durability rather than the model's stability.
-    private let baseArguments = ["--chunk-max", "12", "--concurrency", "1", "--quiet"]
+    /// `--engine mock` is the point of this list, not a detail of it: these
+    /// tests are about the pipeline's durability, and the recogniser is the one
+    /// thing in the pipeline they are not testing. The mock is deterministic to
+    /// the character and compiled out of release builds entirely.
+    ///
+    /// `VOXSCRIPTA_MOCK_CHUNK_MS` keeps each chunk slow enough to interrupt. A
+    /// job that finishes instantly cannot be killed in the middle, which is
+    /// the whole premise here.
+    private let baseArguments = [
+        "--chunk-max", "12", "--concurrency", "1", "--quiet", "--engine", "mock",
+    ]
 
     /// For tests that inspect scratch files, which cleanup removes by default.
     private var keepingIntermediates: [String] { baseArguments + ["--keep-intermediates"] }
@@ -89,6 +222,7 @@ struct CrashRecoveryTests {
         #expect(try CLI.run([
             "run", audio.path, "--project", clean.path, "--out", baseline.path,
         ] + baseArguments) == 0)
+        let baselineSaid = CLI.lastOutput
 
         let crashed = tmp.url.appending(path: "crashed.voxscripta")
         let status = try CLI.run([
@@ -105,7 +239,13 @@ struct CrashRecoveryTests {
         let expected = try String(contentsOf: baseline, encoding: .utf8)
         let actual = try String(contentsOf: resumed, encoding: .utf8)
         #expect(expected == actual, "resume after \(crashStage) diverged from the clean run")
-        #expect(!expected.isEmpty)
+        // The CLI's own words, and which binary said them. Both were absent
+        // when this went wrong, and between them they turned four hours of
+        // guessing into one line: a transcript was empty because the binary
+        // being driven was two months old.
+        let note = "the clean run wrote nothing."
+            + " binary: \(CLI.binary.path). It said: \(baselineSaid)"
+        #expect(!expected.isEmpty, "\(note)")
     }
 
     @Test("Transcription resumes at the chunk that was in flight")
@@ -220,18 +360,33 @@ struct CrashRecoveryTests {
         #expect(try CLI.run(["run", audio.path, "--project", project.path,
                              "--out", tmp.url.appending(path: "a.txt").path] + baseArguments) == 0)
 
-        // Replace the audio with different content at the same path.
-        let other = try await SpeechCorpus.render([SpeechCorpus.standard[4]])
-        try AudioFileWriter.write(samples: other, to: audio, format: .wav,
-                                  sampleRate: CanonicalFormat.sampleRate)
+        let first = try String(contentsOf: tmp.url.appending(path: "a.txt"),
+                               encoding: .utf8).lowercased()
+
+        // Replace the audio at the same path with audio of a different shape:
+        // one span instead of four, so it is a quarter as long and has only a
+        // first chunk. This used to swap in a different SpeechCorpus passage
+        // and look for the words "fox" or "dog" in the result, which made the
+        // assertion depend on a recogniser getting two particular words right.
+        // Chunk count is the property actually under test — whether derived
+        // data from the old file survived — and it holds whatever reads the
+        // audio.
+        _ = try await makeAudio(in: tmp.url, spans: 1)
 
         let out = tmp.url.appending(path: "b.txt")
         #expect(try CLI.run(["run", "--project", project.path, "--out", out.path] + baseArguments) == 0)
 
         // The transcript must reflect the new audio, not the stale derived data.
         let text = try String(contentsOf: out, encoding: .utf8).lowercased()
-        #expect(text.contains("fox") || text.contains("dog"),
-                "stale derived data survived a source change: \(text.prefix(120))")
+        let note = "stale derived data survived a source change."
+            + " before: \(first.prefix(80)) after: \(text.prefix(80))"
+        #expect(text != first, "\(note)")
+        // The four-span recording reaches a chunk starting around 18 s; the
+        // one-span replacement cannot. Naming the later chunk rather than the
+        // earlier one is deliberate: both recordings have a first chunk, so
+        // only the absence of a later one proves the new file was read.
+        #expect(first.contains("c18w"), "\(note)")
+        #expect(!text.contains("c18w"), "\(note)")
     }
 }
 
@@ -240,15 +395,32 @@ struct CrashRecoveryTests {
 @Suite("Intermediate cleanup", .serialized)
 struct CleanupTests {
 
+    /// Synthesized, not spoken — see the note on the other `makeAudio` above
+    /// for the hang and the host dependency that cost.
     private func makeAudio(in directory: URL) async throws -> URL {
-        let samples = try await SpeechCorpus.render(Array(SpeechCorpus.standard.prefix(3)))
+        var layout: [SignalSpan] = []
+        var at = MediaTime.zero
+        for i in 0..<3 {
+            let speech = MediaTime.seconds(5)
+            layout.append(SignalSpan(
+                kind: i.isMultiple(of: 2) ? .voiced : .voicedWithClosures,
+                range: TimeRange(start: at, end: at + speech), levelDB: -18))
+            at = at + speech
+            let pause = MediaTime.seconds(1.2)
+            layout.append(SignalSpan(
+                kind: .silence, range: TimeRange(start: at, end: at + pause), levelDB: -62))
+            at = at + pause
+        }
+        let samples = SignalSynthesizer().render(spans: layout)
         let url = directory.appending(path: "speech.wav")
         try AudioFileWriter.write(samples: samples, to: url, format: .wav,
                                   sampleRate: CanonicalFormat.sampleRate)
         return url
     }
 
-    private let arguments = ["--chunk-max", "12", "--concurrency", "1", "--quiet"]
+    private let arguments = [
+        "--chunk-max", "12", "--concurrency", "1", "--quiet", "--engine", "mock",
+    ]
 
     @Test("A finished job reclaims its scratch files")
     func reclaimsAfterCompletion() async throws {
@@ -330,11 +502,21 @@ struct CleanupTests {
         let audio = try await makeAudio(in: tmp.url)
         let project = tmp.url.appending(path: "p.voxscripta")
         #expect(try CLI.run(["run", audio.path, "--project", project.path,
-                             "--concurrency", "1"] + ["--chunk-max", "12", "--quiet"]) == 0)
+                             "--concurrency", "1",
+                             "--chunk-max", "12", "--quiet", "--engine", "mock"]) == 0)
 
-        // Reopened with no flags at all, so the defaults differ from the build.
+        // Reopened with no flags *except* the engine, so locale and concurrency
+        // come from the manifest and the defaults differ from the build — which
+        // is what this test is about.
+        //
+        // The engine still has to be passed, and that is a gap rather than a
+        // detail: the manifest records which recogniser built a project, and
+        // the CLI does not read it back when resuming. Reopening a project on a
+        // machine whose default engine differs from the one that built it would
+        // resume with the wrong recogniser. Worth fixing; not fixed here.
         let started = ContinuousClock.now
-        #expect(try CLI.run(["run", "--project", project.path, "--quiet"]) == 0)
+        #expect(try CLI.run(["run", "--project", project.path, "--quiet",
+                             "--engine", "mock"]) == 0)
         #expect(ContinuousClock.now - started < .seconds(3),
                 "reopening with default flags re-transcribed the project")
     }

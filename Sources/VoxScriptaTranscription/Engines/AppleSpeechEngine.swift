@@ -82,6 +82,13 @@ public actor AppleSpeechEngine: TranscriptionEngine {
     /// Asked of the system rather than listed, because which locales exist is
     /// not a compile-time fact — it varies by OS version and by what the user
     /// has installed.
+    /// Whether this machine can actually run Apple's recogniser.
+    ///
+    /// Exposed because the choice of engine is made in `VoxScriptaPipeline`,
+    /// which must not import Speech to ask a yes/no question. Cheap and
+    /// synchronous — it is a capability check, not a query against a service.
+    public static var isUsableOnThisMachine: Bool { SpeechTranscriber.isAvailable }
+
     public static func supportedLocaleIdentifiers() async -> Set<String> {
         // Asked only when there is something to ask. `supportedLocales` is a
         // round trip to a system service, and on a Mac without on-device

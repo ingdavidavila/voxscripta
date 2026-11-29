@@ -488,8 +488,12 @@ struct CLI {
                 policy: opts.flag("copy") ? .copy : .reference,
                 silence: silence, chunking: chunking,
                 // Same reason as the app and the FFI: the default recorded
-                // Apple's recogniser whichever engine really ran.
-                engine: JobRunner.defaultEngine().identifier,
+                // Apple's recogniser whichever engine really ran. It now
+                // records the engine this run will actually use, which is what
+                // the resume hash is compared against — a project created
+                // claiming Apple and resumed with whisper would reuse chunks
+                // produced by a different recogniser.
+                engine: (try EngineChoice.make(opts.value("engine"))).identifier,
                 locale: opts.value("locale") ?? "en-US",
                 concurrency: opts.value("concurrency").flatMap(Int.init) ?? 4,
                 probe: { url in
@@ -513,7 +517,10 @@ struct CLI {
                 afterChunks: opts.value("crash-after-chunks").flatMap(Int.init))
         }
 
-        _ = try await JobRunner().run(project: project, options: options) { report in
+        // The engine the run will really use, validated before the project
+        // was created. nil leaves JobRunner's platform default in place.
+        let factory = try EngineChoice.factory(opts.value("engine"))
+        _ = try await JobRunner(engineFactory: factory).run(project: project, options: options) { report in
             if !quiet { progressBar(report.detail, report.fraction) }
         }
         if !quiet { endProgress() }
@@ -714,9 +721,15 @@ struct CLI {
             .attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
         let overallStart = ContinuousClock.now
 
+        // Read before the sampler closure rather than inside it: `Options`
+        // holds dictionaries and the closure is @Sendable, so it takes the one
+        // string it needs instead of the whole bag of arguments.
+        let engineName = opts.value("engine")
+
         let (stages, peak) = try await MemoryFootprint.peak {
             try await Self.execute(url: url, canonical: canonical, silence: silence,
-                                   chunking: chunking, options: options, quiet: quiet)
+                                   chunking: chunking, options: options,
+                                   engineName: engineName, quiet: quiet)
         }
 
         return PipelineResult(
@@ -737,7 +750,7 @@ struct CLI {
     static func execute(
         url: URL, canonical: URL,
         silence: SilenceParameters, chunking: ChunkParameters,
-        options: TranscriptionOptions, quiet: Bool
+        options: TranscriptionOptions, engineName: String?, quiet: Bool
     ) async throws -> PipelineStages {
         let clock = ContinuousClock()
 
@@ -778,7 +791,7 @@ struct CLI {
         }
         guard let plan else { throw VoxScriptaError.noSpeechDetected }
 
-        let engine = JobRunner.defaultEngine()
+        let engine = try EngineChoice.make(engineName)
         let prepareTime = try await clock.measure {
             try await engine.prepare(locale: options.locale)
         }
@@ -892,7 +905,9 @@ struct CLI {
           --polish-backend <k>   automatic | system | bundled
                                  bundled is llama.cpp here; the app ships MLX
           --model <path>         A GGUF file to polish with, overriding the default
-          --engine <id>          apple (default) | whisperkit
+          --engine <id>          apple | whisper | whisperkit
+                                 Default is the platform's: Apple's recogniser
+                                 where it works, whisper.cpp otherwise
           --locale <bcp47>       Transcription locale, default en-US
           --concurrency <n>      Chunks in flight, default 1
 

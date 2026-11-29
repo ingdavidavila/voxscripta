@@ -125,9 +125,21 @@ public struct JobRunner: Sendable {
     /// which was measured against it on the same audio before being relied on.
     public static let defaultEngine: @Sendable () -> any TranscriptionEngine = {
         #if canImport(Speech)
-        AppleSpeechEngine()
+        // Checked at run time, not chosen at compile time. This was
+        // `AppleSpeechEngine()` unconditionally on every Apple platform, which
+        // meant a Mac where on-device recognition is unavailable could not
+        // transcribe at all — it failed with `engineUnavailable` and no
+        // alternative, while whisper.cpp sat in the same binary, linked and
+        // unused. An older Mac, a VM, a managed machine with dictation turned
+        // off: all of them.
+        //
+        // It also made CI structurally unable to test this project. GitHub's
+        // macOS runners have no on-device recogniser, so ~38 test failures in
+        // one run traced back to this single line.
+        if AppleSpeechEngine.isUsableOnThisMachine { return AppleSpeechEngine() }
+        return WhisperEngine()
         #else
-        WhisperEngine()
+        return WhisperEngine()
         #endif
     }
 
