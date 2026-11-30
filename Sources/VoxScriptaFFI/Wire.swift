@@ -396,14 +396,6 @@ extension Wire {
         }
     }
 
-    /// Seconds of polishing per second of recording.
-    ///
-    /// Measured rather than guessed: seventeen minutes of Spanish took
-    /// twenty-three minutes, at one model call per sentence. Here rather than
-    /// in an interface because a measurement is a fact about the engine, and
-    /// two interfaces quoting different numbers for the same wait would be
-    /// two applications.
-    static let polishSecondsPerSecondOfAudio = 1.4
 
     private static func audioFacts(in package: ProjectPackage) -> AudioFactsWire {
         let manifest = try? AtomicFile.readJSON(ProjectManifest.self,
@@ -422,7 +414,8 @@ extension Wire {
                 [$0.range.start.seconds, $0.range.end.seconds]
             },
             polishEstimateSeconds: duration > 0
-                ? duration * polishSecondsPerSecondOfAudio
+                ? PolishSpeed.estimate(audioSeconds: duration,
+                                       measured: RunMeasurements.polishRate(in: package))
                 : nil)
     }
 

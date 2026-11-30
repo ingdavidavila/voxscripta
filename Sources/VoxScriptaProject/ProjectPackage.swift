@@ -14,6 +14,11 @@ public struct ProjectPackage: Sendable {
 
     public var manifestURL: URL { root.appending(path: "manifest.json") }
     public var jobStoreURL: URL { root.appending(path: "job.sqlite") }
+    /// What the last run cost, where it was measured. See ``RunMeasurements``
+    /// for why this is a file of its own rather than a manifest field: absent
+    /// on a project built before anything was measured, which is the honest
+    /// reading of a project nobody timed.
+    public var measurementsURL: URL { root.appending(path: "measurements.json") }
 
     /// The imported original. Never opened for writing, anywhere in the codebase.
     public var originalDirectory: URL { root.appending(path: "Original") }

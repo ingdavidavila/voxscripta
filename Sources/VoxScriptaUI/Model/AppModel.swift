@@ -679,18 +679,29 @@ public final class AppModel {
     /// everything else put together, and it is the only stage worth warning
     /// about.
     ///
-    /// One measurement, on one machine, with the bundled model. It is used to
-    /// set expectations, not to make a promise, which is why the interface
-    /// says "about".
-    static let polishSecondsPerSecondOfAudio = 1.4
-
     /// How long polishing this project is expected to take, or `nil` when the
     /// stage will not run.
+    ///
+    /// The rate lives in ``PolishSpeed`` rather than here. It was a constant in
+    /// this file and another in `Wire`, both 1.4, both commented to the effect
+    /// that there should only be one — see that type for what the number is a
+    /// measurement of, and what it is not.
     var estimatedPolishDuration: Duration? {
         guard settings.polishEnabled, settings.polishSupported,
               let seconds = openProject?.manifest.source.duration.seconds, seconds > 0
         else { return nil }
-        return .seconds(seconds * Self.polishSecondsPerSecondOfAudio)
+        return .seconds(PolishSpeed.estimate(audioSeconds: seconds,
+                                             measured: measuredPolishRate))
+    }
+
+    /// Seconds of polishing per second of audio, as last observed on this
+    /// device, or nil before anything has been polished here.
+    ///
+    /// Read from the project's own measurements, so the estimate shown for the
+    /// next recording is this machine's figure rather than a developer Mac's.
+    /// That matters most on exactly the hardware nobody has timed: a phone.
+    var measuredPolishRate: Double? {
+        openProject.flatMap { RunMeasurements.polishRate(in: $0.package) }
     }
 
     /// A warning, when polishing will take long enough that silence would be

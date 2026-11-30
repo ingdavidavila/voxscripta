@@ -192,7 +192,56 @@ public struct JobRunner: Sendable {
         return candidates
     }
 
+    /// Runs a job, and records what it cost.
+    ///
+    /// The measurement is a wrapper rather than a parameter threaded through
+    /// the stages, for two reasons. `execute` has four successful exits — a
+    /// project already complete, a polish-only resume, a clean-only resume and
+    /// the full path — so "at the end of the run" is four places; and every
+    /// stage boundary already emits a progress report, so wrapping the caller's
+    /// closure observes the whole timeline without putting measurement code in
+    /// the middle of the code being measured.
+    ///
+    /// Nothing is sent anywhere. See ``RunMeasurements`` for why the figures
+    /// are written beside the project and left for the person who owns the
+    /// device to read and choose to share.
     public func run(
+        project: Project,
+        options: JobOptions = JobOptions(),
+        progress: @escaping @Sendable (JobProgressReport) -> Void = { _ in }
+    ) async throws -> Transcript {
+        let clock = StageClock()
+        let watched: @Sendable (JobProgressReport) -> Void = { report in
+            clock.note(report)
+            progress(report)
+        }
+
+        let transcript = try await execute(project: project, options: options,
+                                           progress: watched)
+
+        // Read after the run rather than before: a full rebuild rewrites the
+        // manifest, and the duration of the audio that was actually processed
+        // is the one worth dividing by.
+        let manifest = try? AtomicFile.readJSON(ProjectManifest.self,
+                                                from: project.package.manifestURL)
+        let audioSeconds = manifest?.source.duration.seconds ?? 0
+        // What the interface had quoted before this run, so the report can say
+        // whether the estimate a reader saw was their device's figure or the
+        // reference one. Read before the new measurement overwrites it.
+        let previous = RunMeasurements.polishRate(in: project.package)
+        clock.record(
+            project: project,
+            audioSeconds: audioSeconds,
+            engine: manifest?.engineID.rawValue,
+            modelIdentity: engineFactory().modelIdentity,
+            concurrency: manifest?.concurrency ?? options.transcription.concurrency,
+            quotedRate: PolishSpeed.rate(measured: previous),
+            quoteWasMeasuredHere: PolishSpeed.isMeasuredHere(previous))
+
+        return transcript
+    }
+
+    private func execute(
         project: Project,
         options: JobOptions = JobOptions(),
         progress: @escaping @Sendable (JobProgressReport) -> Void = { _ in }

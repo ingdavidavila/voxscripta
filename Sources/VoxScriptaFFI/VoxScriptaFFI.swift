@@ -508,7 +508,10 @@ public func vs_diagnostics_report_copy(
                 chunksTotal: chunks.count,
                 chunksComplete: chunks.filter { $0.state == .completed }.count,
                 chunksFailed: failures.count,
-                failures: failures)
+                failures: failures,
+                // Absent on a project built before anything was measured,
+                // which prints nothing rather than printing zeros.
+                performance: RunMeasurements.read(from: package)?.reportLines ?? [])
             return .ok(report.formatted())
         } catch {
             return .failed(error)

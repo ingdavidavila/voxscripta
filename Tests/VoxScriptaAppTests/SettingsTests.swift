@@ -68,7 +68,7 @@ struct PolishEstimateTests {
     /// The estimate is a ratio against the recording's own length, so it can be
     /// checked without a project.
     private func estimate(minutesOfAudio: Double) -> Duration {
-        .seconds(minutesOfAudio * 60 * AppModel.polishSecondsPerSecondOfAudio)
+        .seconds(PolishSpeed.estimate(audioSeconds: minutesOfAudio * 60))
     }
 
     @Test("The measured case reproduces")

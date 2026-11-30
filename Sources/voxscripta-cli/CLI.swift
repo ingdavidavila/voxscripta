@@ -34,6 +34,7 @@ struct CLI {
             case "analyze":   try await runAnalyze(args)
             case "transcribe": try await runTranscribe(args)
             case "bench":     try await runBench(args)
+            case "bench-polish": try await runPolishBenchmark(args)
             case "wer":       try runWER(args)
             case "accuracy":  try await runAccuracy(args)
             case "run":       try await runProject(args)
@@ -660,6 +661,41 @@ struct CLI {
     }
 
     /// Reclaims a finished project's scratch storage.
+    /// Times POLISH on the fixed script, so two machines measure the same work.
+    ///
+    /// Separate from `bench` on purpose: that one measures a whole pipeline
+    /// against a recording, and two people's recordings are different work, so
+    /// the numbers cannot be pooled. This one can be.
+    static func runPolishBenchmark(_ args: [String]) async throws {
+        let opts = Options(args)
+        let resolved = try PolishBackendResolver.resolve(
+            opts.value("polish-backend").flatMap(PolishBackendPreference.init(rawValue:))
+                ?? .automatic,
+            modelDirectory: opts.value("model").map { URL(filePath: $0) })
+
+        let json = opts.flag("json")
+        if !json {
+            log("Timing \(PolishBenchmark.script.count) sentences on \(resolved.describedAs)")
+        }
+
+        let result = try await PolishBenchmark.run(
+            host: resolved.host,
+            backendDescription: resolved.describedAs,
+            progress: { fraction in
+                if !json { progressBar("Polishing", fraction) }
+            })
+        if !json { endProgress() }
+
+        if json {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            encoder.dateEncodingStrategy = .iso8601
+            print(String(decoding: try encoder.encode(result), as: UTF8.self))
+        } else {
+            for line in result.reportLines { print(line) }
+        }
+    }
+
     static func runClean(_ args: [String]) async throws {
         let opts = Options(args)
         guard let projectPath = opts.value("project") else {
@@ -875,6 +911,7 @@ struct CLI {
           analyze      Decode, analyze, detect silence, and emit a chunk plan
           transcribe   Run the full pipeline to a merged transcript
           bench        Run the pipeline and emit a JSON measurement report
+          bench-polish Time POLISH on a fixed script, for comparing devices
           wer          Compare a transcript against a known reference
           accuracy     Transcribe a recording and compare it word by word to a
                        script, for measuring real speech rather than synthesized

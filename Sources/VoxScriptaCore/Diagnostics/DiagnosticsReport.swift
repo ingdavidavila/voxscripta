@@ -54,6 +54,17 @@ public struct DiagnosticsReport: Sendable, Equatable {
     public let chunksComplete: Int
     public let chunksFailed: Int
     public let failures: [Failure]
+    /// The machine, as ``DeviceProfile`` describes one: a model of computer,
+    /// never a particular one. See that type for what is deliberately absent.
+    public let device: String
+    /// What the last run cost, already formatted.
+    ///
+    /// Supplied by the caller rather than read here, because the figures live
+    /// beside the project and `VoxScriptaCore` cannot depend on
+    /// `VoxScriptaProject` — the dependency runs the other way. `RunMeasurements`
+    /// formats them so that five interfaces print the same thing; a report that
+    /// each platform renders differently is five reports.
+    public let performance: [String]
     public let generatedAt: Date
 
     public init(
@@ -69,6 +80,8 @@ public struct DiagnosticsReport: Sendable, Equatable {
         chunksComplete: Int = 0,
         chunksFailed: Int = 0,
         failures: [Failure] = [],
+        device: String = DeviceProfile.summary,
+        performance: [String] = [],
         generatedAt: Date = Date()
     ) {
         self.appVersion = appVersion
@@ -83,6 +96,8 @@ public struct DiagnosticsReport: Sendable, Equatable {
         self.chunksComplete = chunksComplete
         self.chunksFailed = chunksFailed
         self.failures = failures
+        self.device = device
+        self.performance = performance
         self.generatedAt = generatedAt
     }
 
@@ -136,6 +151,7 @@ public struct DiagnosticsReport: Sendable, Equatable {
         lines.append("Generated   \(ISO8601DateFormatter().string(from: generatedAt))")
         lines.append("App         \(appVersion)")
         lines.append("Platform    \(platform) \(osVersion)")
+        lines.append("Machine     \(device)")
         if let engine { lines.append("Engine      \(engine)") }
         if let modelIdentity, !modelIdentity.isEmpty { lines.append("Model       \(modelIdentity)") }
         if let locale { lines.append("Locale      \(locale)") }
@@ -160,6 +176,16 @@ public struct DiagnosticsReport: Sendable, Equatable {
                     lines.append("    \(key): \(failure.details[key] ?? "")")
                 }
             }
+        }
+
+        if !performance.isEmpty {
+            lines.append("")
+            lines.append("What the last run cost")
+            for line in performance { lines.append("  \(line)") }
+            lines.append("")
+            lines.append("Timings are from this device. A figure taken while the")
+            lines.append("thermal state is serious or critical measures throttling")
+            lines.append("rather than the model.")
         }
 
         lines.append("")
