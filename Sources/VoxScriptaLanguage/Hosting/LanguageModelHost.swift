@@ -140,7 +140,32 @@ public actor LanguageModelHost: LanguageModelHosting {
     }
 
     /// Whether the on-device model can run at all, and why not when it cannot.
+    ///
+    /// Answered from a short-lived cache, because the question is dearer than
+    /// it looks and is asked more often than it needs to be.
+    ///
+    /// `vs_capabilities` asks it twice in one call — once directly for
+    /// `systemModelAvailable`, and once more inside
+    /// `PolishBackendResolver.resolve(.automatic)` — and on a machine where
+    /// the model is *not* available the query is not instant. Six tests
+    /// calling `vs_capabilities` on a three-core CI runner made twelve of
+    /// them, and the call exceeded its thirty-second budget and returned
+    /// nothing at all. The settings screen on a Mac without Apple
+    /// Intelligence was paying the same cost for the same answer.
+    ///
+    /// Thirty seconds rather than the process's lifetime: the answer changes
+    /// when somebody turns Apple Intelligence on in System Settings, and a
+    /// settings screen that kept saying "unavailable" until the app was
+    /// relaunched would be wrong in the one direction that matters. Half a
+    /// minute is shorter than the trip to System Settings and back.
     public static func availability() -> Result<Void, VoxScriptaError> {
+        if let cached = AvailabilityCache.shared.current() { return cached }
+        let answer = query()
+        AvailabilityCache.shared.store(answer)
+        return answer
+    }
+
+    private static func query() -> Result<Void, VoxScriptaError> {
         switch SystemLanguageModel.default.availability {
         case .available:
             return .success(())
@@ -158,6 +183,45 @@ public actor LanguageModelHost: LanguageModelHosting {
             return .failure(.modelUnavailable(.systemDefault, reason: explanation))
         }
     }
+
+    /// One answer, briefly remembered.
+    ///
+    /// A lock rather than an actor: the callers are synchronous — a resolver,
+    /// a wire encoder and a settings view — and making this `await` would
+    /// force every one of them to become async for a cached Bool.
+    private final class AvailabilityCache: @unchecked Sendable {
+        static let shared = AvailabilityCache()
+        private let lock = NSLock()
+        private var answer: Result<Void, VoxScriptaError>?
+        private var taken: ContinuousClock.Instant?
+        private let lifetime = Duration.seconds(30)
+
+        func current() -> Result<Void, VoxScriptaError>? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let answer, let taken,
+                  taken.duration(to: .now) < lifetime else { return nil }
+            return answer
+        }
+
+        func store(_ answer: Result<Void, VoxScriptaError>) {
+            lock.lock()
+            defer { lock.unlock() }
+            self.answer = answer
+            self.taken = .now
+        }
+
+        /// For tests, which must not inherit a neighbour's answer.
+        func forget() {
+            lock.lock()
+            defer { lock.unlock() }
+            answer = nil
+            taken = nil
+        }
+    }
+
+    /// Drops the remembered availability. Tests only.
+    public static func forgetAvailability() { AvailabilityCache.shared.forget() }
 
     public func load() async throws {
         guard configuration.backend == .system else {

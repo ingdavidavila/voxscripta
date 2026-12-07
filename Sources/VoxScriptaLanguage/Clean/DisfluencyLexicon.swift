@@ -136,6 +136,32 @@ public enum DisfluencyLexicon {
             && !protectedTokens(for: language).contains(key)
     }
 
+    /// Splits text into the tokens this lexicon is able to answer about.
+    ///
+    /// Necessary because `TextTokenizer.tokens` splits on every character that
+    /// is not a letter, number or apostrophe — hyphens included — and this
+    /// lexicon's entire purpose is a distinction that lives across a hyphen.
+    /// "uh-huh" is an affirmation and must survive CLEAN; "uh" is hesitation
+    /// and must not. Tokenized the other way, "Uh-huh, that is right." becomes
+    /// ["uh", "huh", ...] and the affirmation is reported as a filler that
+    /// CLEAN failed to remove.
+    ///
+    /// That is not hypothetical. It is what a CI run reported as a product
+    /// defect — "fillers survived CLEAN: [ah]" — when CLEAN had correctly
+    /// protected "ah-ha" and the test had taken it apart afterwards. The
+    /// protected set is full of these: uh-huh, mm-hmm, uh-uh, ah-ha.
+    ///
+    /// So the lexicon owns the split as well as the answer. Anything that
+    /// means to ask "is this a filler" about running text should ask through
+    /// here.
+    public static func tokens(_ text: String) -> [String] {
+        text.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "\'" && $0 != "-" })
+            .map { normalize(String($0)).trimmingCharacters(
+                in: CharacterSet(charactersIn: "-")) }
+            .filter { !$0.isEmpty }
+    }
+
     /// Lower-cased, stripped of surrounding punctuation, hyphens preserved.
     static func normalize(_ token: String) -> String {
         token.lowercased().trimmingCharacters(

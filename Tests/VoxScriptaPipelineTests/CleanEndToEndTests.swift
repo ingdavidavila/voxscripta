@@ -85,7 +85,14 @@ struct CleanEndToEndTests {
         #expect(!before.isEmpty)
 
         // Fillers the engine actually produced are gone.
-        let fillersAfter = after.filter { DisfluencyLexicon.isFiller($0, in: .english) }
+        //
+        // Asked through the lexicon's own tokenizer, not `TextTokenizer`.
+        // That one splits on hyphens, so it turned the affirmation "Ah-ha" —
+        // which CLEAN correctly protects — into ["ah", "ha"] and reported
+        // "ah" as a filler that survived. The test was dismembering the very
+        // distinction it meant to check; see `DisfluencyLexicon.tokens`.
+        let fillersAfter = DisfluencyLexicon.tokens(clean.plainText())
+            .filter { DisfluencyLexicon.isFiller($0, in: .english) }
         #expect(fillersAfter.isEmpty, "fillers survived CLEAN: \(fillersAfter)")
         #expect(after.count < before.count, "CLEAN removed nothing from disfluent speech")
 
