@@ -66,7 +66,8 @@ struct EngineTests {
     // Apple's recogniser only. The engine that exists elsewhere is covered by
     // WhisperEngineTests; EngineID is in Core and is checked above regardless.
     #if canImport(Speech)
-    @Test("The Apple engine rejects an unsupported locale before doing work")
+    @Test("The Apple engine rejects an unsupported locale before doing work",
+          .enabled(if: AppleRecogniser.isUsable))
     func unsupportedLocale() async {
         let engine = AppleSpeechEngine()
         await #expect(throws: VoxScriptaError.localeUnsupported(.appleSpeech, locale: "xx-XX")) {
@@ -74,7 +75,12 @@ struct EngineTests {
         }
     }
 
-    @Test("The Apple engine refuses to transcribe before preparation")
+    // Gated for a reason worth naming: this expects *any* VoxScriptaError, so
+    // where the recogniser is absent it passes on `engineUnavailable` — green
+    // for a reason that has nothing to do with preparation. A test that cannot
+    // fail is worse than one that is skipped, because it is counted.
+    @Test("The Apple engine refuses to transcribe before preparation",
+          .enabled(if: AppleRecogniser.isUsable))
     func unpreparedEngine() async {
         let engine = AppleSpeechEngine()
         await #expect(throws: VoxScriptaError.self) {

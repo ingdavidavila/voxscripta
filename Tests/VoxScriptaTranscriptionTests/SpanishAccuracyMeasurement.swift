@@ -26,7 +26,8 @@ import VoxScriptaTestSupport
 /// Skipped where there is no Spanish voice installed, because rendering
 /// Spanish text with an English voice measures the voice rather than the
 /// recogniser.
-@Suite("Spanish accuracy", .serialized)
+@Suite("Spanish accuracy", .serialized,
+       .enabled(if: AppleRecogniser.isUsable))
 struct SpanishAccuracyMeasurement {
 
     static var hasSpanishVoice: Bool {

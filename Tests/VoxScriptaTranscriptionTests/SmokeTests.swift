@@ -15,7 +15,8 @@ import VoxScriptaTestSupport
 /// Serialized because they contend for the same system speech service, and slow
 /// because they synthesize audio and run a model. They are the only tests that
 /// touch the real engine; everything else uses `MockTranscriptionEngine`.
-@Suite("Apple engine, end to end", .serialized)
+@Suite("Apple engine, end to end", .serialized,
+       .enabled(if: AppleRecogniser.isUsable))
 struct AppleEngineEndToEndTests {
 
     /// Renders passages, decodes them, and runs the full transcription path.

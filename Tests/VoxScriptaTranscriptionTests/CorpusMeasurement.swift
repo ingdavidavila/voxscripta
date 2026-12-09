@@ -127,7 +127,8 @@ import VoxScriptaTestSupport
 ///
 /// The full run is env-gated because it synthesizes and transcribes several
 /// minutes of audio per condition; the smoke selection runs by default.
-@Suite("Corpus measurement", .serialized)
+@Suite("Corpus measurement", .serialized,
+       .enabled(if: AppleRecogniser.isUsable))
 struct CorpusMeasurementRun {
 
     static var hasSpanishVoice: Bool { AVSpeechSynthesisVoice(language: "es-ES") != nil }
