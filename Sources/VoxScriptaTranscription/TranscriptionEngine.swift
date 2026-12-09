@@ -93,7 +93,7 @@ public struct TranscriptionOptions: Hashable, Sendable {
     public var detectLanguage: Bool
 
     public init(
-        locale: String = "en-US",
+        locale: String = TranscriptLanguage.defaultLocaleIdentifier,
         requestWordTimestamps: Bool = true,
         concurrency: Int = 4,
         maxAttemptsPerChunk: Int = 3,

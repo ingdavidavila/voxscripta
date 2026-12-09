@@ -305,7 +305,7 @@ struct CLI {
         let audio = URL(filePath: opts.positional[0])
         let referenceURL = URL(filePath: opts.positional[1])
         let reference = try String(contentsOf: referenceURL, encoding: .utf8)
-        let locale = opts.value("locale") ?? "en-US"
+        let locale = opts.value("locale") ?? TranscriptLanguage.defaultLocaleIdentifier
         let language = TranscriptLanguage(localeIdentifier: locale) ?? .english
         let json = opts.flag("json")
 
@@ -495,7 +495,7 @@ struct CLI {
                 // claiming Apple and resumed with whisper would reuse chunks
                 // produced by a different recogniser.
                 engine: (try EngineChoice.make(opts.value("engine"))).identifier,
-                locale: opts.value("locale") ?? "en-US",
+                locale: opts.value("locale") ?? TranscriptLanguage.defaultLocaleIdentifier,
                 concurrency: opts.value("concurrency").flatMap(Int.init) ?? 4,
                 probe: { url in
                     (try await decoder.probe(url: url), try decoder.duration(of: url))

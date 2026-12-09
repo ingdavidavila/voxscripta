@@ -196,6 +196,81 @@ else
     pass "every semaphore wait has a timeout"
 fi
 
+# ── Model filenames, pinned across two languages ─────────────────────────────
+# The Swift engines decide which model file to OPEN; Android's ModelStore.kt
+# decides which to DOWNLOAD and where to put it. Neither can see the other, and
+# for a while they agreed only by coincidence — `ggml-small.bin`, `ggml-base.bin`
+# and `polish.gguf` were each written out twice, in two languages.
+#
+# Renaming a model on one side only is the failure worth gating. It is not a
+# build error and not a crash: the file is simply not where the engine looks, so
+# the device reports "no bundled model" and runs without POLISH. Silent loss of
+# a headline feature is the bug `ModelSearch` already exists because of.
+#
+# So Swift's ModelNames.swift, Kotlin's ModelStore.kt and Tools/model-names.txt
+# are held to each other here, the same way the five ABI pins are.
+NAMES_FILE="Tools/model-names.txt"
+SWIFT_NAMES="Sources/VoxScriptaCore/Models/ModelNames.swift"
+KOTLIN_NAMES="flutter/app/android/app/src/main/kotlin/dev/voxscripta/voxscripta/ModelStore.kt"
+
+names_ok=1
+for path in "$NAMES_FILE" "$SWIFT_NAMES" "$KOTLIN_NAMES"; do
+    [ -f "$path" ] || { fail "model names: $path is missing"; names_ok=0; }
+done
+
+if [ "$names_ok" -eq 1 ]; then
+    # Read the pin file: "<key> <filename>", comments and blank lines skipped.
+    pinned="$(grep -vE '^[[:space:]]*(#|$)' "$NAMES_FILE" | tr -d '\r')"
+    [ -n "$pinned" ] || { fail "model names: $NAMES_FILE pins nothing"; names_ok=0; }
+fi
+
+if [ "$names_ok" -eq 1 ]; then
+    # Keys the two languages spell differently, so the comparison is by
+    # meaning rather than by identifier.
+    while read -r key file; do
+        [ -n "$key" ] || continue
+        case "$key" in
+            preferredWhisper) kotlin_key="PREFERRED_WHISPER" ;;
+            fallbackWhisper)  kotlin_key="FALLBACK_WHISPER" ;;
+            polish)           kotlin_key="POLISH" ;;
+            *) fail "model names: $NAMES_FILE pins '$key', which no language maps"
+               names_ok=0; continue ;;
+        esac
+
+        # Matched as an assignment of a literal, so that a doc comment quoting
+        # the name is not mistaken for the declaration.
+        swift_value="$(grep -oE "let ${key}[[:space:]]*=[[:space:]]*\"[^\"]+\"" \
+                       "$SWIFT_NAMES" 2>/dev/null \
+                       | head -1 | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+        kotlin_value="$(grep -oE "val ${kotlin_key}[[:space:]]*=[[:space:]]*\"[^\"]+\"" \
+                        "$KOTLIN_NAMES" 2>/dev/null \
+                        | head -1 | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+
+        if [ "$swift_value" != "$file" ] || [ "$kotlin_value" != "$file" ]; then
+            echo "  $key: pin '$file' / Swift '$swift_value' / Kotlin '$kotlin_value'" >&2
+            fail "model name '$key' is pinned in three places and they disagree"
+            names_ok=0
+        fi
+    done <<< "$pinned"
+fi
+
+if [ "$names_ok" -eq 1 ]; then
+    # And nobody may reintroduce a bare literal beside the constants. Only the
+    # two files above may spell a model name; everywhere else asks them.
+    # Comments are allowed to name a model — WhisperEngine's measurements do —
+    # so only code lines are matched.
+    loose="$(grep -rnE '"(ggml-(small|base)\.bin|polish\.gguf)"' Sources \
+             --include='*.swift' 2>/dev/null \
+             | grep -v "^$SWIFT_NAMES:" \
+             | grep -vE ':[[:space:]]*(///|//|\*|/\*)' || true)"
+    if [ -n "$loose" ]; then
+        echo "$loose" >&2
+        fail "a model filename is spelled out in code; ask ModelNames instead"
+    else
+        pass "all three model-name pins agree, and nothing spells one by hand"
+    fi
+fi
+
 if [ "$status" -eq 0 ]; then
     echo "Conventions ok — the mechanizable ones. The rest are in Docs/CONVENTIONS.md"
     echo "and are a reader's job, not this script's."

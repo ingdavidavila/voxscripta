@@ -50,7 +50,7 @@ public actor LlamaModelHost: LanguageModelHosting {
     static let contextTokens = 4096
 
     public static func defaultModelURL() -> URL {
-        ModelSearch.locate("polish.gguf", environmentKey: "VOXSCRIPTA_LLAMA_MODEL")
+        ModelSearch.locate(ModelNames.polish, environmentKey: "VOXSCRIPTA_LLAMA_MODEL")
     }
 
     public func isReady() async -> Bool { model != nil }

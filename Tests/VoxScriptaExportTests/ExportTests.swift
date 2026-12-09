@@ -230,53 +230,36 @@ struct DocumentExportTests {
         #expect(text.contains("\\[link\\]"))
     }
 
-    @Test("DOCX is a valid archive containing the required parts")
+    /// Checked with a reader that is not ours, rather than by reading the file
+    /// back through `DOCXExporter`, which would only prove the writer agrees
+    /// with itself. Which reader that is depends on the machine — see
+    /// `ZipReader`, which also explains why these no longer name
+    /// `/usr/bin/unzip`, a path that does not exist on Windows.
+    @Test("DOCX is a valid archive containing the required parts",
+          .enabled(if: ZipReader.isAvailable))
     func docxIsValidZip() throws {
         let tmp = try TempDirectory()
         let url = tmp.url.appending(path: "transcript.docx")
         try DOCXExporter().export(timedTranscript(), options: .default).write(to: url)
 
-        // Checked with the system unzip rather than by reading back my own
-        // writer, which would only prove it is self-consistent.
-        let test = Process()
-        test.executableURL = URL(filePath: "/usr/bin/unzip")
-        test.arguments = ["-t", url.path]
-        test.standardOutput = FileHandle.nullDevice
-        test.standardError = FileHandle.nullDevice
-        try test.run()
-        test.waitUntilExit()
-        #expect(test.terminationStatus == 0, "unzip rejected the .docx")
+        let who = ZipReader.tool?.name ?? "no reader"
+        #expect(try ZipReader.isIntact(url), "\(who) rejected the .docx")
 
-        let list = Process()
-        list.executableURL = URL(filePath: "/usr/bin/unzip")
-        list.arguments = ["-l", url.path]
-        let pipe = Pipe()
-        list.standardOutput = pipe
-        try list.run()
-        let listing = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        list.waitUntilExit()
-
+        let entries = try ZipReader.entries(of: url)
         for part in ["[Content_Types].xml", "_rels/.rels",
                      "word/document.xml", "word/styles.xml"] {
-            #expect(listing.contains(part), "the archive is missing \(part)")
+            #expect(entries.contains(part), "the archive is missing \(part)")
         }
     }
 
-    @Test("DOCX content survives the round trip")
+    @Test("DOCX content survives the round trip",
+          .enabled(if: ZipReader.isAvailable))
     func docxContent() throws {
         let tmp = try TempDirectory()
         let url = tmp.url.appending(path: "t.docx")
         try DOCXExporter().export(timedTranscript(), options: .default).write(to: url)
 
-        let extract = Process()
-        extract.executableURL = URL(filePath: "/usr/bin/unzip")
-        extract.arguments = ["-p", url.path, "word/document.xml"]
-        let pipe = Pipe()
-        extract.standardOutput = pipe
-        try extract.run()
-        let xml = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        extract.waitUntilExit()
-
+        let xml = try ZipReader.contents(of: "word/document.xml", in: url)
         #expect(xml.contains("500"))
         #expect(xml.contains("Sarah Chen"))
         #expect(xml.contains("did not approve"))

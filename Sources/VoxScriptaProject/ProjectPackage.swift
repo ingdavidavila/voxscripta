@@ -116,7 +116,7 @@ public struct ProjectManifest: Sendable, Codable {
         silenceParameters: SilenceParameters = .default,
         chunkParameters: ChunkParameters = .default,
         engineID: EngineID = .appleSpeech,
-        locale: String = "en-US",
+        locale: String = TranscriptLanguage.defaultLocaleIdentifier,
         detectedLocale: String? = nil,
         concurrency: Int = 4,
         createdAt: Date = Date(),
@@ -157,6 +157,11 @@ public struct ProjectManifest: Sendable, Codable {
         chunkParameters = try container.decodeIfPresent(
             ChunkParameters.self, forKey: .chunkParameters) ?? .default
         engineID = try container.decodeIfPresent(EngineID.self, forKey: .engineID) ?? .appleSpeech
+        // Deliberately the literal and not `defaultLocaleIdentifier`. This is
+        // what a manifest written before the field existed *meant*, which is a
+        // fact about those files and does not change when the app's default
+        // does. Tying it to the constant would silently reinterpret the
+        // provenance of finished work the next time that default moves.
         locale = try container.decodeIfPresent(String.self, forKey: .locale) ?? "en-US"
         concurrency = try container.decodeIfPresent(Int.self, forKey: .concurrency) ?? 4
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()

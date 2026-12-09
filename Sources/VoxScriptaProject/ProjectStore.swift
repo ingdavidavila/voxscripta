@@ -31,7 +31,7 @@ public struct ProjectStore: Sendable {
         silence: SilenceParameters = .default,
         chunking: ChunkParameters = .default,
         engine: EngineID = .appleSpeech,
-        locale: String = "en-US",
+        locale: String = TranscriptLanguage.defaultLocaleIdentifier,
         concurrency: Int = 4,
         probe: @Sendable (URL) async throws -> (AudioFormatDescription, MediaTime)
     ) async throws -> Project {

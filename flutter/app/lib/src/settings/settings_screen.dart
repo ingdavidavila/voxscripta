@@ -554,10 +554,37 @@ class _LocalePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final locales = model.capabilities?.locales ?? const [];
     if (locales.isEmpty) {
-      return _Row(
-        label: context.l10n.settingsLanguage,
-        help: context.l10n.noLanguagesReported,
-        control: const SizedBox.shrink(),
+      // The engine's own reason, when it gave one. `noLanguagesReported` is
+      // the fallback and says only that the list is empty — true, and useless
+      // to the person reading it. The engine knows *why*: on a Mac without
+      // on-device speech recognition it says so, in the reader's language.
+      //
+      // That reason had been carried all the way from Swift through the FFI
+      // into `Capabilities.transcriptionUnavailableReason`, whose own comment
+      // says "show this where the language picker would be" — and then no
+      // widget read it at all.
+      //
+      // It goes in a `_Notice` rather than the row's `help`, which is where it
+      // first went. `_Row` turns `help` into a hover tooltip wherever there is
+      // a pointer, so on desktop — the machines that actually lack on-device
+      // recognition — the explanation would have been hidden behind hovering a
+      // row whose control is a zero-size box. The two sibling cases in this
+      // same section, verbatim-only and polish-unavailable, are already
+      // notices for exactly that reason.
+      final reason = model.capabilities?.transcriptionUnavailableReason;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Row(
+            label: context.l10n.settingsLanguage,
+            help: null,
+            control: const SizedBox.shrink(),
+          ),
+          _Notice(
+            icon: Icons.mic_off_outlined,
+            text: reason ?? context.l10n.noLanguagesReported,
+          ),
+        ],
       );
     }
     return _Row(

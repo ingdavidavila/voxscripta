@@ -19,7 +19,7 @@ struct AppSettings: Codable, Sendable, Equatable {
     var maximumChunkSeconds: Double = ChunkParameters.default.maxDuration.seconds
 
     // Transcription
-    var locale: String = "en-US"
+    var locale: String = TranscriptLanguage.defaultLocaleIdentifier
     /// Work the language out from the audio rather than trusting `locale`.
     var detectLanguage: Bool = true
     var concurrency: Int = TranscriptionOptions.default.concurrency

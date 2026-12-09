@@ -1,5 +1,27 @@
 #!/usr/bin/env python3
-"""Builds the Vox Scripta status report as a PDF."""
+"""Builds the Vox Scripta status report as a PDF.
+
+Writes Docs/STATUS-<today>.pdf inside this checkout. Pass a path to put it
+somewhere else:
+
+    Tools/make-status-report.py [output.pdf]
+
+Both of those used to be one hardcoded string:
+`/Users/davidavila/Documents/VoxScripta/Docs/STATUS-2026-11-01.pdf`. That is
+two separate faults in one line. The absolute path means the script only works
+inside one person's home directory on one machine, and silently writes to the
+wrong place — or fails — for anybody else who clones the repository, CI
+included. The frozen date means every later run overwrites a report dated
+2026-11-01 with content that is not from 2026-11-01, so the one piece of
+metadata a status report must get right is the one guaranteed to be wrong.
+
+The root is found from this file's own location rather than the working
+directory, so the script runs correctly from anywhere.
+"""
+
+import sys
+from datetime import date
+from pathlib import Path
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
@@ -9,7 +31,9 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, PageBreak,
                                 PageTemplate, Paragraph, Spacer, Table, TableStyle)
 
-OUT = "/Users/davidavila/Documents/VoxScripta/Docs/STATUS-2026-11-01.pdf"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = (sys.argv[1] if len(sys.argv) > 1
+       else str(ROOT / "Docs" / f"STATUS-{date.today().isoformat()}.pdf"))
 
 INK = colors.HexColor("#15202b")
 INK2 = colors.HexColor("#46525f")

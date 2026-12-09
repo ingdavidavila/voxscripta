@@ -43,6 +43,28 @@ public enum TranscriptLanguage: String, Sendable, Codable, CaseIterable, Hashabl
         }
     }
 
+    /// The locale a caller gets when it names none.
+    ///
+    /// One place, because this was written out as a bare `"en-US"` in eight:
+    /// the CLI's two entry points, the desktop's `AppSettings`,
+    /// `ProjectManifest`'s initializer, `ProjectStore.create`,
+    /// `TranscriptionEngine.Options`, and two mock engines. Eight literals is
+    /// eight chances for the default the command line assumes and the default
+    /// the app saves to drift apart — and a transcript's locale is recorded in
+    /// its provenance, so a disagreement would be baked into finished work
+    /// rather than noticed.
+    ///
+    /// One `"en-US"` deliberately stayed a literal: the `init(from:)` fallback
+    /// in `ProjectManifest`. That one is what a manifest written before the
+    /// field existed *meant*, which is a fact about those files rather than a
+    /// default, and must not move when this does.
+    ///
+    /// It is the first of English's `offeredLocales`, and
+    /// `TranscriptLanguageDefaultTests` holds the two to each other: a default
+    /// the app does not offer would be a picker that cannot show the value it
+    /// starts on.
+    public static let defaultLocaleIdentifier = "en-US"
+
     /// Locales the app offers for this language, most common first.
     ///
     /// Intersected with what the engine actually supports before being shown;

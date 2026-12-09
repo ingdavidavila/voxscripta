@@ -1,0 +1,17 @@
+# The filenames the app's engines open. One line each: <key> <filename>
+#
+# The cross-language pin for model names, in the same spirit as
+# Tools/abi-version.txt. Swift reads them from ModelNames.swift and Android
+# from ModelStore.kt; neither can see the other, so Tools/check-conventions.sh
+# holds all three to this file.
+#
+# Renaming a model in one language only is a silent failure, not a build
+# error: the file is not where the other side looks, so the device reports
+# "no bundled model" and runs without POLISH.
+#
+# polish-0.5b.gguf is absent on purpose. It is a packaging input that
+# Tools/stage-polish-model.sh copies into place AS polish.gguf; no code ever
+# opens that name.
+preferredWhisper ggml-small.bin
+fallbackWhisper ggml-base.bin
+polish polish.gguf

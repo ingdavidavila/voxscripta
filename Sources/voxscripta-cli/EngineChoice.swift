@@ -143,7 +143,7 @@ private actor DeterministicEngine: TranscriptionEngine {
     }()
 
     func capabilities() async -> EngineCapabilities {
-        EngineCapabilities(supportsWordTimestamps: true, supportedLocales: ["en-US"])
+        EngineCapabilities(supportsWordTimestamps: true, supportedLocales: [TranscriptLanguage.defaultLocaleIdentifier])
     }
 
     func prepare(locale: String) async throws {}

@@ -160,11 +160,12 @@ public actor WhisperEngine: TranscriptionEngine {
         // returns a development path when it finds nothing, which would report
         // a small model that is not there and fail at load instead of falling
         // back to the base model that is.
-        if let small = ModelSearch.candidates(for: "ggml-small.bin")
+        if let small = ModelSearch.candidates(for: ModelNames.preferredWhisper)
             .first(where: { FileManager.default.fileExists(atPath: $0.path) }) {
             return small
         }
-        return ModelSearch.locate("ggml-base.bin", environmentKey: "VOXSCRIPTA_WHISPER_MODEL")
+        return ModelSearch.locate(ModelNames.fallbackWhisper,
+                                  environmentKey: "VOXSCRIPTA_WHISPER_MODEL")
     }
 
     // MARK: - Capabilities

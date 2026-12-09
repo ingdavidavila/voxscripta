@@ -74,7 +74,7 @@ public actor MockTranscriptionEngine: TranscriptionEngine {
     }
 
     public func capabilities() async -> EngineCapabilities {
-        EngineCapabilities(supportsWordTimestamps: true, supportedLocales: ["en-US"])
+        EngineCapabilities(supportsWordTimestamps: true, supportedLocales: [TranscriptLanguage.defaultLocaleIdentifier])
     }
 
     public func prepare(locale: String) async throws { prepared = true }

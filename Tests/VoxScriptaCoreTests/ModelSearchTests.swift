@@ -67,10 +67,35 @@ struct ModelSearchTests {
 
     @Test("Nothing found still names a path a person can act on")
     func missingModelNamesSomewhere() {
+        // Which path that is depends on whether the host named a data
+        // directory, so this asks both ways rather than reading the machine.
+        //
+        // It used to call the public `locate`, which reads
+        // `DataDirectory.configuredRoot`, and assert `build/models`. That is
+        // the answer on a development Mac and the wrong answer anywhere a host
+        // has configured a directory: CI resolved
+        // `~/Library/Application Support/VoxScripta/models/…`, which is
+        // correct behaviour and a failing test. The assertion was reading the
+        // host to decide what to expect — CONVENTIONS rule 22 — and a test may
+        // read the platform only to skip itself.
+        let name = "definitely-not-here-\(UUID().uuidString).gguf"
         let key = "VOXSCRIPTA_TEST_MODEL_\(UUID().uuidString.prefix(8))"
-        let found = ModelSearch.locate("definitely-not-here-\(UUID().uuidString).gguf",
-                                       environmentKey: key)
-        #expect(found.path.contains("build/models"))
+
+        let host = URL(filePath: "/data/user/0/dev.voxscripta.voxscripta/files")
+        let onAHost = ModelSearch.locate(name, environmentKey: key,
+                                         hostDirectory: host)
+        #expect(onAHost == host.appending(path: "models/\(name)"))
+
+        let withoutAHost = ModelSearch.locate(name, environmentKey: key,
+                                              hostDirectory: nil)
+        #expect(withoutAHost.path.contains("build/models/\(name)"))
+
+        // The point of going through `locate` rather than `fallbackPath`,
+        // which the two tests below already cover: nothing exists at either
+        // path, so this proves the search runs out and hands back the fallback
+        // instead of returning something empty.
+        #expect(!FileManager.default.fileExists(atPath: onAHost.path))
+        #expect(withoutAHost.lastPathComponent == name)
     }
 
     @Test("A model that is really there is found")

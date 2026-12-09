@@ -194,9 +194,29 @@ class ModelStore(private val context: Context) {
     }
 
     companion object {
+        // These three names are a contract with code this file cannot see.
+        // The Swift engines decide what to OPEN; this class decides what to
+        // DOWNLOAD and where to put it. Rename a model on one side only and
+        // there is no build error and no crash: the file is simply not where
+        // the engine looks, so the device reports "no bundled model" and runs
+        // without POLISH.
+        //
+        // So they are pinned. Swift's copy is ModelNames.swift, the shared
+        // pin is Tools/model-names.txt, and Tools/check-conventions.sh fails
+        // the build when the three stop agreeing. Change a name here and you
+        // must change it there, which is the point.
+        //
+        // polish-0.5b.gguf is deliberately not among them: it is a packaging
+        // input that Tools/stage-polish-model.sh copies into place AS
+        // polish.gguf, so the engine only ever knows the one name.
+
         /** Small first, then base, matching the engine's own order. */
-        val NAMES = listOf("ggml-small.bin", "ggml-base.bin")
-        /** The only name the engine looks for. */
+        val NAMES = listOf(PREFERRED_WHISPER, FALLBACK_WHISPER)
+        /** Pinned: ModelNames.preferredWhisper. */
+        const val PREFERRED_WHISPER = "ggml-small.bin"
+        /** Pinned: ModelNames.fallbackWhisper. */
+        const val FALLBACK_WHISPER = "ggml-base.bin"
+        /** The only name the engine looks for. Pinned: ModelNames.polish. */
         const val POLISH = "polish.gguf"
         private const val TAG = "ModelStore"
         private const val BUFFER = 1 shl 20

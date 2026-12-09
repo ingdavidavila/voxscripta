@@ -42,9 +42,12 @@ void main() {
     bool hasTextSupport = true,
     String? effective = 'Apple on-device model',
     String? unavailableReason,
+    bool anyLocales = true,
+    String? transcriptionUnavailableReason,
   }) =>
       Capabilities(
-        locales: [
+        transcriptionUnavailableReason: transcriptionUnavailableReason,
+        locales: !anyLocales ? const [] : [
           LocaleOption(
             identifier: 'en-US',
             displayName: 'English (United States)',
@@ -235,6 +238,43 @@ void main() {
         ))),
       );
       expect(find.textContaining('no local language model'), findsOne);
+    });
+
+    testWidgets('an empty language picker says why, in the engine\'s words',
+        (tester) async {
+      // The reason travelled from Swift through the FFI into
+      // `Capabilities.transcriptionUnavailableReason` and then no widget read
+      // it, so a Mac without on-device recognition showed an empty picker and
+      // the generic "No transcription languages were reported." That is true
+      // and tells the reader nothing they can act on — it reads as a bug in
+      // the app rather than a missing capability of the machine.
+      await show(
+        tester,
+        SettingsModel(
+            source: _Stub(
+                capabilities: capabilities(
+          anyLocales: false,
+          transcriptionUnavailableReason:
+              'On-device speech recognition is unavailable on this Mac, so no '
+              'language can be transcribed here.',
+        ))),
+      );
+      expect(find.textContaining('On-device speech recognition is unavailable'),
+          findsOne);
+      expect(find.text('No transcription languages were reported.'),
+          findsNothing);
+    });
+
+    testWidgets('an empty picker with no reason still says something',
+        (tester) async {
+      // The engine is entitled to give no reason, and the screen must not go
+      // blank when it does — hence the fallback stays.
+      await show(
+        tester,
+        SettingsModel(
+            source: _Stub(capabilities: capabilities(anyLocales: false))),
+      );
+      expect(find.text('No transcription languages were reported.'), findsOne);
     });
 
     testWidgets('an unvalidated language disables polish and says so',

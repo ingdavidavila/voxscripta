@@ -135,8 +135,32 @@ struct CLI {
         process.standardOutput = pipe
         process.standardError = pipe
         try process.run()
-        // Read before waiting: a pipe nobody drains fills and blocks the child,
+
+        // Close *this* process's copy of the write end, now that the child has
+        // inherited it.
+        //
+        // Without this the read below can never finish. `readDataToEndOfFile`
+        // returns at EOF, and a pipe reaches EOF only when every write end is
+        // closed — the child's *and* the one this process is still holding
+        // through `pipe`. So the child exits, nothing more is ever written, and
+        // the parent sits in `read()` forever waiting for an end-of-file that
+        // only it can cause.
+        //
+        // That is not a theory. It hung a full local run of this suite for
+        // forty minutes: `sample` showed 1596 of 1596 samples in
+        // `CrashRecoveryTests.selectiveInvalidation` → `CLI.run` →
+        // `-[NSConcreteFileHandle readDataOfLength:]` → `read`, with no child
+        // process left alive to write anything, and the suite is `.serialized`
+        // so nothing else could make progress either. It is intermittent
+        // because it depends on whether the child's output happens to have been
+        // fully buffered before it exits, which is why CI has been getting away
+        // with it.
+        //
+        // The read still happens before `waitUntilExit` for the opposite
+        // hazard: a pipe nobody drains fills at 64 KB and blocks the child,
         // and this one carries a progress bar.
+        try? pipe.fileHandleForWriting.close()
+
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         lastOutput = String(data: data, encoding: .utf8) ?? ""
