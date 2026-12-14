@@ -1,6 +1,6 @@
 name: voxscripta_engine
 description: Dart bindings for the Vox Scripta engine's C ABI.
-version: 0.3.0
+version: 1.0.0
 publish_to: none
 
 # Pure Dart, not Flutter, on purpose. The binding layer carries no widgets and

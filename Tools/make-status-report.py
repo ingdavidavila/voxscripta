@@ -19,6 +19,8 @@ The root is found from this file's own location rather than the working
 directory, so the script runs correctly from anywhere.
 """
 
+import re
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -34,6 +36,31 @@ from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, PageBreak,
 ROOT = Path(__file__).resolve().parent.parent
 OUT = (sys.argv[1] if len(sys.argv) > 1
        else str(ROOT / "Docs" / f"STATUS-{date.today().isoformat()}.pdf"))
+
+
+def product_version():
+    """The one the engine reports, read rather than repeated.
+
+    Tools/make-app-bundle.sh parses the same constant for
+    CFBundleShortVersionString. A report that states a version has to state
+    the one the engine will print in a transcript's provenance, or the two
+    disagree in front of the reader.
+    """
+    source = (ROOT / "Sources" / "VoxScriptaCore" / "VoxScripta.swift").read_text()
+    found = re.search(r'static let version = "([^"]+)"', source)
+    if not found:
+        raise SystemExit("cannot find VoxScripta.version — has the constant moved?")
+    return found.group(1)
+
+
+def commit():
+    """The commit this report describes, or a plain note when unknown."""
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True, check=True,
+                              timeout=10).stdout.strip()
+    except (subprocess.SubprocessError, OSError):
+        return "unknown"
 
 INK = colors.HexColor("#15202b")
 INK2 = colors.HexColor("#46525f")
@@ -129,8 +156,12 @@ para("Vox Scripta", S("title", fontName="Helvetica-Bold", fontSize=30,
                       leading=34, spaceAfter=4))
 para("Technical status report", S("sub", fontSize=14, leading=18,
                                   textColor=INK2, spaceAfter=20))
-para("1 November 2026 &nbsp;·&nbsp; version 0.3.0, build 50 &nbsp;·&nbsp; "
-     "commit <font face='Courier'>892df7b</font>", SMALL)
+# Was "1 November 2026 · version 0.3.0, build 50 · commit 892df7b", all four
+# hardcoded. The date and version were wrong the day after they were written,
+# and "build 50" named nothing in the repository at all, so it is gone rather
+# than carried forward as a number nobody can check.
+para(f"{date.today():%-d %B %Y} &nbsp;·&nbsp; version {product_version()} "
+     f"&nbsp;·&nbsp; commit <font face='Courier'>{commit()}</font>", SMALL)
 gap(18)
 para(
     "A local-first voice-to-text application for Apple Silicon, now being taken "

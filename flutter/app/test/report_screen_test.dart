@@ -9,7 +9,7 @@ import 'package:voxscripta/src/transcript/file_saver.dart';
 /// What matters here is order: the person sees the whole report before
 /// anything leaves, and nothing leaves unless they press something.
 void main() {
-  const report = 'version: 0.3.0\nplatform: test\nlast error: <path>.wav';
+  const report = 'version: 1.0.0\nplatform: test\nlast error: <path>.wav';
 
   Future<void> show(
     WidgetTester tester, {

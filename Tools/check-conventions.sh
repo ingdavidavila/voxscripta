@@ -271,6 +271,60 @@ if [ "$names_ok" -eq 1 ]; then
     fi
 fi
 
+# ── The product version, pinned across four hand-written places ──────────────
+# Four files state the version a user can see, and nothing used to compare
+# them. Three said 0.3.0 and one said 1.0.0:
+#
+#   Sources/VoxScriptaCore/VoxScripta.swift  the engine's own constant, which
+#                                            lands in every transcript's
+#                                            provenance and heads the
+#                                            diagnostics report a user sends us
+#   flutter/app/pubspec.yaml                 the Linux .deb's Version, Android's
+#                                            versionName, Windows' product
+#                                            version
+#   flutter/voxscripta_engine/pubspec.yaml   the Dart binding package
+#   ios/VoxScripta.xcodeproj/project.pbxproj MARKETING_VERSION, twice, once per
+#                                            build configuration
+#
+# So a user installed "1.0.0" on Linux and sent back a report headed "0.3.0".
+# That is not cosmetic: the version in a report is how a bug gets matched to a
+# build, and two numbers for one build makes every such report ambiguous.
+#
+# The macOS bundle was already safe — make-app-bundle.sh parses the Swift
+# constant rather than repeating it — which is why only macOS agreed.
+#
+# Build metadata is deliberately ignored. Flutter writes `1.0.0+1`, where `+1`
+# is the build number and is expected to move on its own; only the
+# MAJOR.MINOR.PATCH before it has to match.
+swift_v="$(sed -n 's/.*static let version = "\([^"]*\)".*/\1/p' \
+           Sources/VoxScriptaCore/VoxScripta.swift 2>/dev/null | head -1)"
+app_v="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9A-Za-z.]*\).*/\1/p' \
+         flutter/app/pubspec.yaml 2>/dev/null | head -1)"
+engine_v="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9A-Za-z.]*\).*/\1/p' \
+            flutter/voxscripta_engine/pubspec.yaml 2>/dev/null | head -1)"
+ios_vs="$(sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p' \
+          ios/VoxScripta.xcodeproj/project.pbxproj 2>/dev/null \
+          | tr -d ' \t' | sort -u)"
+ios_count="$(grep -c 'MARKETING_VERSION' ios/VoxScripta.xcodeproj/project.pbxproj 2>/dev/null || echo 0)"
+
+if [ -z "$swift_v" ]; then
+    fail "cannot read VoxScripta.version for the version check"
+elif [ "$ios_count" -lt 2 ]; then
+    # Both build configurations carry one. If a configuration loses its
+    # MARKETING_VERSION, Xcode falls back and the shipped number stops being
+    # this file's business without anything saying so.
+    fail "ios project has $ios_count MARKETING_VERSION entries; expected one per configuration"
+elif [ "$(printf '%s' "$ios_vs" | wc -l)" -gt 0 ]; then
+    echo "  ios MARKETING_VERSION disagrees with itself: $(echo $ios_vs)" >&2
+    fail "the iOS build configurations state different versions"
+elif [ "$app_v" = "$swift_v" ] && [ "$engine_v" = "$swift_v" ] \
+     && [ "$ios_vs" = "$swift_v" ]; then
+    pass "all four product-version pins agree ($swift_v)"
+else
+    echo "  swift $swift_v / app $app_v / engine $engine_v / ios $ios_vs" >&2
+    fail "the product version is stated in four places and they disagree"
+fi
+
 if [ "$status" -eq 0 ]; then
     echo "Conventions ok — the mechanizable ones. The rest are in Docs/CONVENTIONS.md"
     echo "and are a reader's job, not this script's."
