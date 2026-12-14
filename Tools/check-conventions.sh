@@ -384,7 +384,7 @@ CHANNELS
 
     # A fifth channel nobody pinned is the same defect waiting.
     known="$(grep -E '^channel\.' "$IDENTITY" | tr -d '\r' | cut -d' ' -f2 | sort)"
-    found="$(grep -rhoE "[\"']${pinned_id//./\\.}/[a-z]+[\"']" "$APP_DIR/lib" "$KOTLIN" 2>/dev/null \
+    found="$(grep -rhoE "[\"']${pinned_id//./\\.}/[A-Za-z0-9_./-]+[\"']" "$APP_DIR/lib" "$KOTLIN" 2>/dev/null \
              | tr -d "\"'" | sort -u || true)"
     if [ "$known" != "$found" ]; then
         echo "  channels in code: $(echo $found) / pinned: $(echo $known)" >&2; identity_ok=0

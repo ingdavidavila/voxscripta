@@ -8,6 +8,9 @@
 #
 #   Tools/verify-windows-bundle.sh [bundle-folder]
 #
+# Run by hand: CI has no Windows runner and names only Tools/check-*.sh, so
+# nothing runs this unless a person does.
+#
 # The default folder is the one `flutter build windows --release` writes.
 # Exits non-zero, naming every problem, so it can sit in front of any copy,
 # zip or installer step.
