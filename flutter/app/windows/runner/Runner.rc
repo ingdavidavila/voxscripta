@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "dev.voxscripta" "\0"
-            VALUE "FileDescription", "voxscripta" "\0"
+            VALUE "CompanyName", "Vox Scripta" "\0"
+            VALUE "FileDescription", "Vox Scripta" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "voxscripta" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 dev.voxscripta. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Vox Scripta. All rights reserved." "\0"
             VALUE "OriginalFilename", "voxscripta.exe" "\0"
-            VALUE "ProductName", "voxscripta" "\0"
+            VALUE "ProductName", "Vox Scripta" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

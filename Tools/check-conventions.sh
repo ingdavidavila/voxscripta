@@ -159,9 +159,10 @@ fi
 # difference, so a test asserted the script rule on Linux too and sat red on CI
 # for days. The rule is in Docs/CONVENTIONS.md; this is the half a script can
 # hold.
+# Binary files are skipped (-I): a built flutter_windows.dll contains this string.
 # Matched as a named argument, not as a word: the comment in file_saver_test
 # explaining why the shell is absent must not be the thing that trips this.
-shelled="$(grep -rnE 'runInShell[[:space:]]*:' flutter/ 2>/dev/null \
+shelled="$(grep -rInE 'runInShell[[:space:]]*:' flutter/ 2>/dev/null \
             | grep -v '/\.dart_tool/' | grep -v '/build/' \
             | grep -vE ':[[:space:]]*(//|\*|/\*)' || true)"
 if [ -n "$shelled" ]; then
@@ -323,6 +324,77 @@ elif [ "$app_v" = "$swift_v" ] && [ "$engine_v" = "$swift_v" ] \
 else
     echo "  swift $swift_v / app $app_v / engine $engine_v / ios $ios_vs" >&2
     fail "the product version is stated in four places and they disagree"
+fi
+
+# ── App identity and method-channel names ────────────────────────────────────
+# The application id is spelled by Android, Linux, macOS and the desktop file;
+# four method channels are spelled once in Dart and once in Kotlin. Tools/
+# app-identity.txt pins them, so a rename in one place fails here instead of at
+# run time on a phone.
+IDENTITY="Tools/app-identity.txt"
+APP_DIR="flutter/app"
+KOTLIN="$APP_DIR/android/app/src/main/kotlin/dev/voxscripta/voxscripta/MainActivity.kt"
+identity_ok=1
+if [ ! -f "$IDENTITY" ]; then
+    fail "app identity: $IDENTITY is missing"; identity_ok=0
+else
+    pinned_id="$(grep -E '^appId ' "$IDENTITY" | tr -d '\r' | cut -d' ' -f2)"
+    [ -n "$pinned_id" ] || { fail "app identity: $IDENTITY pins no appId"; identity_ok=0; }
+fi
+
+if [ "$identity_ok" -eq 1 ]; then
+    expect_id() {  # <where> <found>
+        if [ "$2" != "$pinned_id" ]; then
+            echo "  app identity: $1 says '$2', pin says '$pinned_id'" >&2; identity_ok=0
+        fi
+    }
+    one() { grep -hoE "$1" "$2" 2>/dev/null | head -1 | tr -d '\r' | sed -E "$3" || true; }
+    gradle="$APP_DIR/android/app/build.gradle.kts"
+    expect_id "android applicationId" "$(one 'applicationId = "[^"]+"' "$gradle" 's/.*"([^"]+)".*/\1/')"
+    expect_id "android namespace" "$(one 'namespace = "[^"]+"' "$gradle" 's/.*"([^"]+)".*/\1/')"
+    expect_id "linux APPLICATION_ID" \
+        "$(one 'set\(APPLICATION_ID "[^"]+"' "$APP_DIR/linux/CMakeLists.txt" 's/.*"([^"]+)".*/\1/')"
+    expect_id "macos PRODUCT_BUNDLE_IDENTIFIER" \
+        "$(one 'PRODUCT_BUNDLE_IDENTIFIER = [^ ]+' "$APP_DIR/macos/Runner/Configs/AppInfo.xcconfig" 's/.*= //')"
+    desktop="$APP_DIR/linux/packaging/$pinned_id.desktop"
+    if [ -f "$desktop" ]; then
+        expect_id "desktop Icon" "$(one '^Icon=.*' "$desktop" 's/^Icon=//')"
+        expect_id "desktop StartupWMClass" "$(one '^StartupWMClass=.*' "$desktop" 's/^StartupWMClass=//')"
+    else
+        echo "  app identity: $desktop is missing" >&2; identity_ok=0
+    fi
+    [ -f "$KOTLIN" ] || { echo "  app identity: $KOTLIN is missing (is the Kotlin package named for the id?)" >&2; identity_ok=0; }
+
+    # Channels: "<key> <name>" pairs, each against its Dart file and Kotlin constant.
+    while read -r key dart_file kotlin_const; do
+        want="$(grep -E "^channel\.$key " "$IDENTITY" | tr -d '\r' | cut -d' ' -f2)"
+        dart_value="$(one "channelName = '[^']+'" "$APP_DIR/lib/src/$dart_file" "s/.*'([^']+)'.*/\1/")"
+        kotlin_value="$(one "const val $kotlin_const = \"[^\"]+\"" "$KOTLIN" 's/.*"([^"]+)".*/\1/')"
+        if [ -z "$want" ] || [ "$dart_value" != "$want" ] || [ "$kotlin_value" != "$want" ]; then
+            echo "  channel $key: pin '$want' / Dart '$dart_value' / Kotlin '$kotlin_value'" >&2
+            identity_ok=0
+        fi
+        case "$want" in "$pinned_id"/*) ;; *) echo "  channel $key: '$want' is not under $pinned_id" >&2; identity_ok=0 ;; esac
+    done <<'CHANNELS'
+paths app_directories.dart PATHS_CHANNEL
+microphone microphone_permission.dart MICROPHONE_CHANNEL
+model model_preparation.dart MODEL_CHANNEL
+save transcript/file_saver.dart SAVE_CHANNEL
+CHANNELS
+
+    # A fifth channel nobody pinned is the same defect waiting.
+    # Any quoted string that begins with the app id and a slash counts as a channel.
+    known="$(grep -E '^channel\.' "$IDENTITY" | tr -d '\r' | cut -d' ' -f2 | sort)"
+    found="$(grep -rhoE "[\"']${pinned_id//./\\.}/[A-Za-z0-9_./-]+[\"']" "$APP_DIR/lib" "$KOTLIN" 2>/dev/null \
+             | tr -d "\"'" | sort -u || true)"
+    if [ "$known" != "$found" ]; then
+        echo "  channels in code: $(echo $found) / pinned: $(echo $known)" >&2; identity_ok=0
+    fi
+fi
+if [ "$identity_ok" -eq 1 ]; then
+    pass "app id and the four method channels agree everywhere they are spelled"
+else
+    fail "app identity or a channel name disagrees with $IDENTITY"
 fi
 
 if [ "$status" -eq 0 ]; then

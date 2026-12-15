@@ -1,0 +1,14 @@
+# The app's identity, and the names two languages must agree on. One line each:
+# <key> <value>
+#
+# The same family of pin as Tools/abi-version.txt and Tools/model-names.txt.
+# Tools/check-conventions.sh holds every place that spells these to this file.
+#
+# A mismatched channel name is not a build error. Dart asks a name Kotlin never
+# registered and gets a missing-plugin error on Android only, which no test on
+# any other platform can see.
+appId dev.voxscripta.voxscripta
+channel.paths dev.voxscripta.voxscripta/paths
+channel.microphone dev.voxscripta.voxscripta/microphone
+channel.model dev.voxscripta.voxscripta/model
+channel.save dev.voxscripta.voxscripta/save

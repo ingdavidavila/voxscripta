@@ -73,11 +73,9 @@ class PlatformLibraryNames {
   const PlatformLibraryNames._();
 
   static String? inDevelopmentTree() {
-    final name = Platform.isMacOS
-        ? 'libVoxScriptaFFI.dylib'
-        : Platform.isWindows
-            ? 'VoxScriptaFFI.dll'
-            : 'libVoxScriptaFFI.so';
+    // The engine package decides what the library is called on each platform;
+    // a second copy of that rule here is one that can drift from it.
+    final name = VoxScriptaEngine.defaultLibraryName;
 
     // Walks up looking for the SwiftPM build tree, rather than counting `../`.
     //

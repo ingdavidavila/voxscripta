@@ -20,15 +20,25 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUNDLE="${VOXSCRIPTA_BUNDLE:-$ROOT/flutter/app/build/linux/x64/release/bundle}"
 OUT="$ROOT/build/linux-package"
-APP_ID="dev.voxscripta.voxscripta"
+APP_ID="$(grep -E '^appId ' "$ROOT/Tools/app-identity.txt" | tr -d '\r' | cut -d' ' -f2)"
+[ -n "$APP_ID" ] || { echo "package-linux: no appId in Tools/app-identity.txt" >&2; exit 1; }
 MAINTAINER="${VOXSCRIPTA_MAINTAINER:-Vox Scripta maintainers}"
 MAX_GLIBC="2.35"
+NAMES="$ROOT/Tools/model-names.txt"
 
 fail() { echo "package-linux: $*" >&2; exit 1; }
 
 for tool in readelf dpkg-deb dpkg; do
     command -v "$tool" >/dev/null 2>&1 || fail "$tool is not installed"
 done
+
+# The model names come from the pin the engines are held to, not from a copy.
+name_of() { grep -E "^$1 " "$NAMES" | tr -d '\r' | cut -d' ' -f2; }
+POLISH="$(name_of polish)"
+WHISPER_PREFERRED="$(name_of preferredWhisper)"
+WHISPER_FALLBACK="$(name_of fallbackWhisper)"
+[ -n "$POLISH" ] && [ -n "$WHISPER_PREFERRED" ] && [ -n "$WHISPER_FALLBACK" ] \
+    || fail "$NAMES does not pin all three model names"
 
 # What the system provides, and the package that provides it.
 declare -A SYSTEM_LIBS=(
@@ -61,11 +71,12 @@ RUNTIME_DEPENDS=(
 # ── Check the bundle ─────────────────────────────────────────────────────────
 [ -d "$BUNDLE" ] || fail "no bundle at $BUNDLE; run flutter build linux --release"
 for file in voxscripta lib/libVoxScriptaFFI.so lib/libapp.so \
-        lib/libflutter_linux_gtk.so data/icudtl.dat models/polish.gguf \
+        lib/libflutter_linux_gtk.so data/icudtl.dat "models/$POLISH" \
         data/icons/icon-256.png data/flutter_assets/NOTICES.Z; do
     [ -f "$BUNDLE/$file" ] || fail "the bundle has no $file"
 done
-ls "$BUNDLE"/models/ggml-*.bin >/dev/null 2>&1 || fail "the bundle has no speech model"
+[ -f "$BUNDLE/models/$WHISPER_PREFERRED" ] || [ -f "$BUNDLE/models/$WHISPER_FALLBACK" ] \
+    || fail "the bundle has no speech model: neither models/$WHISPER_PREFERRED nor models/$WHISPER_FALLBACK"
 
 if grep -aqF VOXSCRIPTA_ENTITLEMENT "$BUNDLE/lib/libVoxScriptaFFI.so"; then
     fail "the engine is a debug build; it can fake a subscription"
