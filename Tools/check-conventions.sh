@@ -383,6 +383,7 @@ save transcript/file_saver.dart SAVE_CHANNEL
 CHANNELS
 
     # A fifth channel nobody pinned is the same defect waiting.
+    # Any quoted string that begins with the app id and a slash counts as a channel.
     known="$(grep -E '^channel\.' "$IDENTITY" | tr -d '\r' | cut -d' ' -f2 | sort)"
     found="$(grep -rhoE "[\"']${pinned_id//./\\.}/[A-Za-z0-9_./-]+[\"']" "$APP_DIR/lib" "$KOTLIN" 2>/dev/null \
              | tr -d "\"'" | sort -u || true)"
